@@ -13,6 +13,7 @@ import { jefaturaDe } from '@/lib/jefaturas';
 import {
   etapaPostergacion,
   POSTERGACION_EN_LINEA,
+  POSTERGACION_VISIBLE,
   PROCESO_POSTERGACION,
   WORD_POSTERGACION,
 } from '@/lib/postergacion';
@@ -148,6 +149,8 @@ function AvisoSolicitudEnPapel({ s }: { s: Solicitud }) {
 export default async function Postergacion() {
   const u = await requerirUsuario();
   if (u.rol === 'admin') redirect('/admin');
+  // Con la postergación oculta esta página no existe: quien llegue por un enlace viejo vuelve a Mis días.
+  if (!POSTERGACION_VISIBLE) redirect('/mis-dias');
 
   const proc = PROCESO_POSTERGACION;
   const etapa = etapaPostergacion(hoyChile());

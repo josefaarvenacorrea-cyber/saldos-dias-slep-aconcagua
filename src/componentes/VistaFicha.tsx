@@ -6,6 +6,7 @@ import {
   etapaPostergacion,
   FORMULARIOS,
   POSTERGACION_EN_LINEA,
+  POSTERGACION_VISIBLE,
   PROCESO_POSTERGACION,
   type EtapaPostergacion,
 } from '@/lib/postergacion';
@@ -169,7 +170,8 @@ export function VistaFicha({ ficha, filtro, rutaBase }: { ficha: Ficha; filtro: 
   const pendientes = todas.filter((s) => s.comentario && /pendiente|falta/i.test(s.comentario)).length;
   // Solo con la base del año en curso: con una base antigua el plazo ya pasó.
   const porVencer = dias && dias.anio === anioActualChile() ? feriadoPorVencer(dias.feriadoLegal) : 0;
-  const etapa = etapaPostergacion(hoyChile());
+  // Con la postergación oculta no se avisa de nada: el proceso no existe para quien mira la ficha.
+  const etapa = POSTERGACION_VISIBLE ? etapaPostergacion(hoyChile()) : null;
 
   return (
     <>

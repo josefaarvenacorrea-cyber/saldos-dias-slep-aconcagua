@@ -7,7 +7,7 @@ import { RespuestaJefatura } from '@/componentes/RespuestaJefatura';
 import { RespuestaPermiso } from '@/componentes/RespuestaPermiso';
 import { fechaCorta, fechaHoraChile } from '@/lib/fechas';
 import { firmaDe } from '@/lib/firmas';
-import { POSTERGACION_EN_LINEA, PROCESO_POSTERGACION } from '@/lib/postergacion';
+import { POSTERGACION_EN_LINEA, POSTERGACION_VISIBLE, PROCESO_POSTERGACION } from '@/lib/postergacion';
 import { permisosPendientesDe, TEXTO_ESTADO_PERMISO } from '@/lib/permisos';
 import { pendientesDeJefatura, respondidasPorJefatura, TEXTO_ESTADO } from '@/lib/postergaciones';
 import { horasTexto, nombreTipo } from '@/lib/reglasPermisos';
@@ -23,15 +23,15 @@ export default async function Autorizaciones() {
   if (u.rol === 'admin') redirect('/admin');
 
   const proc = PROCESO_POSTERGACION;
-  const [enTramite, respondidas, firma, enlaces, permisos] = await Promise.all([
-    pendientesDeJefatura(u.rut ?? ''),
-    respondidasPorJefatura(u.rut ?? ''),
+  // Solo se ofrece firmar postergaciones cuando el trámite se hace en línea, y con el proceso
+  // oculto no queda rastro de ellas tampoco en lo ya respondido.
+  const [pendientes, respondidas, firma, enlaces, permisos] = await Promise.all([
+    POSTERGACION_EN_LINEA ? pendientesDeJefatura(u.rut ?? '') : [],
+    POSTERGACION_VISIBLE ? respondidasPorJefatura(u.rut ?? '') : [],
     firmaDe(u.id),
     enlacesDe(u.rut),
     permisosPendientesDe(u.rut ?? ''),
   ]);
-  // Mientras la postergación se tramite en papel no se firma aquí, así que no se ofrece para responder.
-  const pendientes = POSTERGACION_EN_LINEA ? enTramite : [];
   const totalPendiente = pendientes.length + permisos.length;
 
   const periodoDe = (inicio: string | null, anio: number) =>
@@ -62,12 +62,12 @@ export default async function Autorizaciones() {
                   ? `Cuando alguien de tu equipo pida un permiso o solicite postergar su feriado legal de ${proc.anioAPostergar}, aparecerá aquí para que la respondas.`
                   : 'Cuando alguien de tu equipo pida un permiso, aparecerá aquí para que lo respondas.'}
               </p>
-              {POSTERGACION_EN_LINEA ? null : (
+              {POSTERGACION_VISIBLE && !POSTERGACION_EN_LINEA ? (
                 <p>
                   La postergación de feriado legal de {proc.anioAPostergar} no se tramita en la plataforma: se firma el
                   formulario en Word que te va a hacer llegar la persona que la pide.
                 </p>
-              )}
+              ) : null}
             </Alerta>
           ) : null}
 

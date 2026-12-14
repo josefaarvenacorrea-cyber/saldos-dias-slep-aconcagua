@@ -15,18 +15,30 @@ export const PROCESO_POSTERGACION = {
   anioAcumulado: 2025,
 };
 
+export type ModoPostergacion = 'oculta' | 'en-papel' | 'en-linea';
+
 /**
- * Si el trámite de postergación se hace dentro de la plataforma o en papel.
+ * Qué hace la plataforma con la postergación de feriado legal. Es el único interruptor:
  *
- * En `false`, como está hoy, la plataforma no tramita postergaciones: el formulario se descarga
- * en Word, se firma y se envía por correo, igual que antes. Nadie puede iniciar una solicitud
- * nueva ni firmar una que quedó a medias, y las que ya existen se siguen viendo, de solo lectura.
+ * - `'oculta'`    no aparece en ninguna parte. Ni aviso en Mis días, ni formulario en los
+ *                 descargables, ni página de trámite, ni nada en Autorizaciones ni en el panel.
+ *                 Es como quedó el proceso 2026, que se hizo completo en papel.
+ * - `'en-papel'`  se avisa del proceso y se ofrece el formulario en Word, pero no se firma aquí.
+ * - `'en-linea'`  se tramita completa en la plataforma, con firmas de las dos partes.
  *
- * Los permisos no dependen de esto: se siguen pidiendo, firmando y archivando en la plataforma.
+ * Nada de esto toca los permisos: esos se piden, se autorizan y se archivan siempre en la
+ * plataforma. Para el proceso del año que viene se cambia esta palabra y las fechas de arriba.
  *
- * Para volver a abrir el trámite en línea basta poner `true`, sin cambiar nada más.
+ * Las solicitudes ya registradas no se borran nunca: quedan en la base y sus códigos se siguen
+ * verificando, aunque el trámite esté oculto.
  */
-export const POSTERGACION_EN_LINEA = false;
+export const POSTERGACION = 'oculta' as ModoPostergacion;
+
+/** Si la postergación se muestra en alguna parte de la plataforma. */
+export const POSTERGACION_VISIBLE = POSTERGACION !== 'oculta';
+
+/** Si además se firma y se registra aquí, en vez de en papel. */
+export const POSTERGACION_EN_LINEA = POSTERGACION === 'en-linea';
 
 /** Cuántos días antes del inicio se empieza a avisar. */
 const AVISO_PREVIO_DIAS = 21;
@@ -57,12 +69,11 @@ const FORMULARIO_POSTERGACION = {
 };
 
 /**
- * Formularios que se llenan en papel. El de postergación aparece solo mientras ese trámite no se
- * haga dentro de la plataforma.
+ * Formularios que se llenan en papel. El de postergación aparece solo cuando el proceso está a la
+ * vista y el trámite no se hace en línea.
  */
-export const FORMULARIOS = POSTERGACION_EN_LINEA
-  ? [FORMULARIO_PERMISOS]
-  : [FORMULARIO_PERMISOS, FORMULARIO_POSTERGACION];
+export const FORMULARIOS =
+  POSTERGACION === 'en-papel' ? [FORMULARIO_PERMISOS, FORMULARIO_POSTERGACION] : [FORMULARIO_PERMISOS];
 
 /** El formulario en Word de la postergación, para enlazarlo desde el trámite mismo. */
 export const WORD_POSTERGACION = FORMULARIO_POSTERGACION;
