@@ -5,6 +5,7 @@ import { Marco } from '@/componentes/Marco';
 import { Alerta } from '@/componentes/Alerta';
 import { RespuestaJefatura } from '@/componentes/RespuestaJefatura';
 import { RespuestaPermiso } from '@/componentes/RespuestaPermiso';
+import { ANUNCIO_PERMISOS } from '@/lib/anuncio';
 import { fechaCorta, fechaHoraChile } from '@/lib/fechas';
 import { firmaDe } from '@/lib/firmas';
 import { POSTERGACION_EN_LINEA, POSTERGACION_VISIBLE, PROCESO_POSTERGACION } from '@/lib/postergacion';
@@ -45,6 +46,22 @@ export default async function Autorizaciones() {
           <p className="texto-grande">
             Solicitudes de las personas a tu cargo. Solo tienes que decidir y firmar: los datos ya vienen completos.
           </p>
+
+          {ANUNCIO_PERMISOS ? (
+            <Alerta tipo="info" titulo="Los permisos de tu equipo llegan por aquí">
+              <p>
+                Cada vez que alguien a tu cargo pida un permiso te va a llegar un correo con el detalle y el enlace a
+                esta página. Respondes acá, firmas una sola vez, y les llega a los dos el formulario firmado por
+                ambas partes, con copia a administración de personas. No tienes que imprimir ni reenviar nada.
+              </p>
+              {firma ? null : (
+                <p>
+                  Para poder responder, <Link href="/mi-firma">guarda tu firma</Link> una vez: queda guardada para
+                  todas las solicitudes que vengan.
+                </p>
+              )}
+            </Alerta>
+          ) : null}
 
           {!firma && totalPendiente > 0 ? (
             <Alerta tipo="advertencia" titulo="Primero guarda tu firma">

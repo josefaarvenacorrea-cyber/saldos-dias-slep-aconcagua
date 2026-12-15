@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { Ficha } from '@/lib/datos';
 import { anioActualChile, fechaCorta, fechaHoraChile, hoyChile, MESES } from '@/lib/fechas';
 import { feriadoPorVencer } from '@/lib/feriado';
+import { ANUNCIO_PERMISOS } from '@/lib/anuncio';
 import {
   etapaPostergacion,
   FORMULARIOS,
@@ -182,6 +183,21 @@ export function VistaFicha({ ficha, filtro, rutaBase }: { ficha: Ficha; filtro: 
       ) : null}
 
       {etapa ? <AvisoPostergacion etapa={etapa} /> : null}
+
+      {ANUNCIO_PERMISOS ? (
+        <Alerta tipo="info" titulo="Tus permisos se piden aquí">
+          <p>
+            El feriado legal, los días administrativos, el descanso complementario y el interferiado se solicitan en
+            la plataforma: llenas el formulario, lo firmas y le llega a tu jefatura por correo. Cuando responde, les
+            llega a los dos el formulario firmado por ambas partes. No hay que imprimir ni enviar nada.
+          </p>
+          <p>
+            <Link className="boton boton-chico" href="/mis-dias/permisos">
+              Pedir un permiso
+            </Link>
+          </p>
+        </Alerta>
+      ) : null}
 
       {porVencer > 0 ? (
         <Alerta tipo="advertencia" titulo={porVencer === 1 ? 'Tienes 1 día de feriado legal que vence este año' : `Tienes ${f.dias(porVencer)} de feriado legal que vencen este año`}>
