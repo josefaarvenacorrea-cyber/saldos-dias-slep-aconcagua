@@ -292,6 +292,33 @@ test('Aviso de postergación: solo antes y durante el proceso', async () => {
   assert.equal(etapaPostergacion('2026-12-12'), null);
 });
 
+test('El aviso a Power Automate sale sin campos en nulo', async () => {
+  const { sinNulos } = await import('../src/lib/avisos.ts');
+  const aviso = {
+    version: 1,
+    evento: 'permiso.solicitado',
+    correo: { para: 'a@b.cl', copia: null, asunto: 'Hola' },
+    archivo: null,
+    detalleUso: null,
+    interferiado: { cabecera: { Código: 'X1', 'Primera devolución': null }, devoluciones: [{ Fecha: '2026-12-01', Horas: null }] },
+    movimientos: [],
+  };
+  const limpio = sinNulos(aviso) as Record<string, unknown>;
+  // El esquema del desencadenador rechaza el cuerpo entero si un campo viene en nulo: tienen que faltar.
+  assert.ok(!('archivo' in limpio));
+  assert.ok(!('detalleUso' in limpio));
+  assert.ok(!('copia' in (limpio.correo as Record<string, unknown>)));
+  const inter = limpio.interferiado as { cabecera: Record<string, unknown>; devoluciones: Record<string, unknown>[] };
+  assert.ok(!('Primera devolución' in inter.cabecera));
+  assert.ok(!('Horas' in inter.devoluciones[0]));
+  // Y lo que no es nulo queda igual, incluidas las listas vacías y los ceros.
+  assert.equal(limpio.version, 1);
+  assert.equal((limpio.correo as Record<string, unknown>).para, 'a@b.cl');
+  assert.equal(inter.cabecera['Código'], 'X1');
+  assert.deepEqual(limpio.movimientos, []);
+  assert.deepEqual(sinNulos({ a: 0, b: '', c: false }), { a: 0, b: '', c: false });
+});
+
 test('El modo de la postergación manda sobre lo que se ve', async () => {
   const m = await import('../src/lib/postergacion.ts');
   const archivos = m.FORMULARIOS.map((x) => x.archivo);

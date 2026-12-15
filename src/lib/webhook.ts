@@ -17,6 +17,7 @@ import {
   codigoDetalle,
   fechaTexto,
   filaMovimiento,
+  sinNulos,
   textoDeUso,
   tipoTexto,
 } from './avisos.ts';
@@ -53,7 +54,7 @@ async function postear(cuerpo: unknown, codigo: string): Promise<boolean> {
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(cuerpo),
+      body: JSON.stringify(sinNulos(cuerpo)),
       signal: corte,
     });
     if (!res.ok) {

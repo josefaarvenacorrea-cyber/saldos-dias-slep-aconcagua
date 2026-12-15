@@ -329,3 +329,22 @@ export function filaMovimiento(
     'N° documento': comun.codigo,
   };
 }
+
+/**
+ * Saca del aviso los campos que van en nulo, por todo lo hondo que haga falta.
+ *
+ * Power Automate valida el cuerpo contra el esquema del desencadenador antes de empezar el flujo.
+ * En ese esquema los campos que pueden faltar están declarados con su tipo (objeto, texto), así
+ * que un `null` lo rechaza entero con un 400 y el flujo no llega a correr; un campo ausente, en
+ * cambio, lo acepta sin chistar. Para el flujo da lo mismo: `triggerBody()?['correo']` devuelve
+ * nulo tanto si el campo viene en nulo como si no viene, y una celda sin dato queda vacía igual.
+ */
+export function sinNulos<T>(valor: T): T {
+  if (Array.isArray(valor)) return valor.map((v) => sinNulos(v)) as unknown as T;
+  if (valor === null || typeof valor !== 'object') return valor;
+  const limpio: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(valor as Record<string, unknown>)) {
+    if (v !== null && v !== undefined) limpio[k] = sinNulos(v);
+  }
+  return limpio as unknown as T;
+}
