@@ -85,11 +85,13 @@ export async function avisarPermiso(id: number): Promise<boolean> {
 /**
  * El aviso a la jefatura de que tiene un permiso esperando su firma. Va sin PDF y con el enlace
  * para entrar a firmar: el formulario todavía no está firmado por las dos partes.
+ *
+ * Con copia a quien lo pidió, para que vea que su solicitud salió y a quién le llegó.
  */
 export async function avisarPermisoPendiente(id: number): Promise<boolean> {
   const p = await permisoPorId(id);
   if (!p || p.estado !== 'pendiente_jefatura') return false;
-  const jefaturaCorreo = await correoDe(p.jefaturaRut);
+  const [jefaturaCorreo, solicitanteCorreo] = await Promise.all([correoDe(p.jefaturaRut), correoDe(p.rut)]);
   const { desde, hasta } = rangoDe(p.dias);
   const { asunto, cuerpoHtml } = correoPermisoPendiente({
     codigo: p.codigo,
@@ -115,9 +117,17 @@ export async function avisarPermisoPendiente(id: number): Promise<boolean> {
       tipoNombre: tipoTexto(p.tipo),
       estado: p.estado,
       archivar: false,
-      // Solo la jefatura: el funcionario ya sabe que lo pidió, y administración lo verá al cerrarse.
+      // A la jefatura, que es quien tiene que firmar, con copia a quien lo pidió para que le conste
+      // que salió. Administración no va todavía: entra al cerrarse, cuando hay documento firmado.
       correo: jefaturaCorreo
-        ? { para: jefaturaCorreo, copia: '', asunto, cuerpoHtml, adjuntoNombre: '', adjuntoContenidoBase64: '' }
+        ? {
+            para: jefaturaCorreo,
+            copia: solicitanteCorreo ?? '',
+            asunto,
+            cuerpoHtml,
+            adjuntoNombre: '',
+            adjuntoContenidoBase64: '',
+          }
         : null,
       archivo: null,
       base: 'ninguna',

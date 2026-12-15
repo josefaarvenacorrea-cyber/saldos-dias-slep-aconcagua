@@ -149,7 +149,9 @@ export function correoPermisoPendiente(
         ${cuanto}
         ${d.detalle ? `<li><strong>Detalle:</strong> ${d.detalle}</li>` : ''}
       </ul>
-      ${aFirmar(d.enlace, 'autorizarlo o rechazarlo y firmar')}`,
+      ${aFirmar(d.enlace, 'autorizarlo o rechazarlo y firmar')}
+      <p><em>Copia a ${d.solicitanteNombre}, para que sepa que su solicitud quedó registrada y está
+      esperando firma.</em></p>`,
   };
 }
 

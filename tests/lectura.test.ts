@@ -292,6 +292,29 @@ test('Aviso de postergación: solo antes y durante el proceso', async () => {
   assert.equal(etapaPostergacion('2026-12-12'), null);
 });
 
+test('El correo de permiso pendiente avisa de la copia al funcionario', async () => {
+  const { correoPermisoPendiente } = await import('../src/lib/avisos.ts');
+  const { cuerpoHtml, asunto } = correoPermisoPendiente({
+    codigo: 'ABC123',
+    destinatarioNombre: 'Jefa De Prueba',
+    solicitanteNombre: 'Ana Prueba',
+    jefaturaNombre: 'Jefa De Prueba',
+    enlace: 'https://ejemplo.cl/autorizaciones',
+    tipo: 'goce',
+    desde: '2026-12-02',
+    hasta: '2026-12-03',
+    totalDias: 1.5,
+    horaDesde: null,
+    horaHasta: null,
+    detalle: null,
+  });
+  // El correo se dirige a la jefatura, que es quien firma.
+  assert.ok(asunto.includes('pendiente de su firma'));
+  assert.ok(cuerpoHtml.includes('Estimado/a Jefa De Prueba'));
+  // Y explica la copia, porque al funcionario le va a llegar el mismo correo.
+  assert.ok(cuerpoHtml.includes('Copia a Ana Prueba'));
+});
+
 test('El aviso a Power Automate sale sin campos en nulo', async () => {
   const { sinNulos } = await import('../src/lib/avisos.ts');
   const aviso = {
