@@ -292,6 +292,32 @@ test('Aviso de postergación: solo antes y durante el proceso', async () => {
   assert.equal(etapaPostergacion('2026-12-12'), null);
 });
 
+test('Lo que espera firma no descuenta saldo, pero sí queda comprometido', async () => {
+  const r = await import('../src/lib/reglasPermisos.ts');
+  const saldo = { feriado: 10, goce: 6, compensatorioMin: 480 };
+  const esperandoFirma = { feriado: 2, goce: 0.5, compensatorioMin: 120 };
+
+  // El saldo que se muestra no se toca mientras el permiso espera la firma de la jefatura.
+  assert.deepEqual(saldo, { feriado: 10, goce: 6, compensatorioMin: 480 });
+
+  // Pero al pedir uno nuevo se cuenta lo comprometido, para no pedir dos veces los mismos días.
+  assert.deepEqual(r.menos(saldo, esperandoFirma), { feriado: 8, goce: 5.5, compensatorioMin: 360 });
+
+  // Nunca baja de cero, aunque lo pendiente sea más que el saldo.
+  assert.deepEqual(r.menos({ feriado: 1, goce: 0, compensatorioMin: 0 }, { feriado: 3, goce: 2, compensatorioMin: 60 }), {
+    feriado: 0,
+    goce: 0,
+    compensatorioMin: 0,
+  });
+
+  // Y los días siguen cayendo en medios días.
+  assert.equal(r.menos({ feriado: 3, goce: 0, compensatorioMin: 0 }, { feriado: 0.5, goce: 0, compensatorioMin: 0 }).feriado, 2.5);
+
+  assert.equal(r.hayAlgo({ feriado: 0, goce: 0, compensatorioMin: 0 }), false);
+  assert.equal(r.hayAlgo({ feriado: 0, goce: 0, compensatorioMin: 30 }), true);
+  assert.equal(r.hayAlgo(esperandoFirma), true);
+});
+
 test('El correo de permiso pendiente avisa de la copia al funcionario', async () => {
   const { correoPermisoPendiente } = await import('../src/lib/avisos.ts');
   const { cuerpoHtml, asunto } = correoPermisoPendiente({

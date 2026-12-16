@@ -5,7 +5,7 @@ import { actoDe } from '@/lib/acto';
 import { fichaDe } from '@/lib/datos';
 import { firmaDe } from '@/lib/firmas';
 import { jefaturaDe } from '@/lib/jefaturas';
-import { crearPermiso, saldosDisponibles } from '@/lib/permisos';
+import { crearPermiso, menos, saldosDisponibles } from '@/lib/permisos';
 import { avisarPermisoPendiente } from '@/lib/webhook';
 import {
   planRecuperacion,
@@ -80,8 +80,10 @@ export async function pedirPermiso(_: EstadoPermisoForm, form: FormData): Promis
   }
 
   // Se revisa de nuevo en el servidor contra el saldo real: la pantalla puede venir manipulada.
-  const { saldos } = await saldosDisponibles(u.rut);
-  const revision = revisar({ tipo, dias, horaDesde, horaHasta, certificado, recuperacion }, saldos);
+  // Acá sí se descuenta lo que espera firma: no descuenta saldo todavía, pero ya está comprometido,
+  // y si no se contara se podrían pedir dos veces los mismos días.
+  const { saldos, pendientes } = await saldosDisponibles(u.rut);
+  const revision = revisar({ tipo, dias, horaDesde, horaHasta, certificado, recuperacion }, menos(saldos, pendientes));
   if (!revision.ok) return { error: revision.error ?? 'La solicitud tiene un problema.' };
 
   const jefatura = await jefaturaDe(u.rut);

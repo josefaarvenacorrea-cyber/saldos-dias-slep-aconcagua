@@ -10,8 +10,8 @@ import { enlacesDe } from '@/lib/enlaces';
 import { fechaHoraChile, hoyChile } from '@/lib/fechas';
 import { firmaDe, firmaPorRut } from '@/lib/firmas';
 import { jefaturaDe } from '@/lib/jefaturas';
-import { permisosDe, saldosDisponibles, TEXTO_ESTADO_PERMISO } from '@/lib/permisos';
-import { horasTexto, nombreTipo } from '@/lib/reglasPermisos';
+import { hayAlgo, menos, permisosDe, saldosDisponibles, TEXTO_ESTADO_PERMISO } from '@/lib/permisos';
+import { horasTexto, nombreTipo, type Saldos } from '@/lib/reglasPermisos';
 import * as f from '@/lib/formato';
 import { requerirUsuario } from '@/lib/sesion';
 
@@ -22,6 +22,18 @@ const ETIQUETA = {
   autorizado: 'etiqueta-exito',
   rechazado: 'etiqueta-neutra',
 } as const;
+
+/** "2 días de feriado legal y 4 horas de descanso complementario", para contarlo en una frase. */
+function listaSaldos(s: Saldos, siNoHayNada = 'nada'): string {
+  const partes = [
+    s.feriado > 0 ? `${f.dias(s.feriado)} de feriado legal` : null,
+    s.goce > 0 ? `${f.dias(s.goce)} con goce de remuneraciones` : null,
+    s.compensatorioMin > 0 ? `${horasTexto(s.compensatorioMin)} horas de descanso complementario` : null,
+  ].filter(Boolean) as string[];
+  if (!partes.length) return siNoHayNada;
+  if (partes.length === 1) return partes[0];
+  return `${partes.slice(0, -1).join(', ')} y ${partes[partes.length - 1]}`;
+}
 
 export default async function Permisos({ searchParams }: { searchParams: Promise<{ codigo?: string }> }) {
   const u = await requerirUsuario();
@@ -35,7 +47,11 @@ export default async function Permisos({ searchParams }: { searchParams: Promise
     enlacesDe(u.rut),
     saldosDisponibles(u.rut ?? ''),
   ]);
-  const { saldos, descontado } = disponible;
+  const { saldos, pendientes, descontado } = disponible;
+  // En las tarjetas va el saldo que de verdad tiene hoy; en el formulario, lo que puede comprometer,
+  // que es ese saldo menos lo que ya está esperando firma.
+  const porComprometer = menos(saldos, pendientes);
+  const hayPendientes = hayAlgo(pendientes);
 
   const { codigo } = await searchParams;
   const abierto = codigo ? mios.find((p) => p.codigo === codigo.toUpperCase()) : null;
@@ -86,12 +102,26 @@ export default async function Permisos({ searchParams }: { searchParams: Promise
                 </div>
               </div>
 
+              {hayPendientes ? (
+                <Alerta tipo="info" titulo="Tienes permisos esperando la firma de tu jefatura">
+                  <p>
+                    {`Esperan firma ${listaSaldos(pendientes)}.`} Tu saldo de arriba todavía no los descuenta, porque un
+                    permiso recién descuenta cuando queda firmado por las dos partes: si tu jefatura lo rechaza, esos
+                    días siguen siendo tuyos.
+                  </p>
+                  <p>
+                    Eso sí, no los puedes volver a pedir mientras estén pendientes. Si los autorizan, tu saldo va a
+                    {` quedar en ${listaSaldos(porComprometer, 'todo en cero')}.`}
+                  </p>
+                </Alerta>
+              ) : null}
+
               {descontado ? (
-                <Alerta tipo="info" titulo="Estos saldos ya descuentan lo que pediste aquí">
+                <Alerta tipo="info" titulo="Estos saldos ya descuentan los permisos que te autorizaron aquí">
                   <p>
                     Las planillas de Gestión de Personas se suben cada cierto tiempo, así que a tu saldo le restamos los
-                    permisos que pediste en la plataforma después de la última carga. Así no puedes pedir dos veces los
-                    mismos días.
+                    permisos que te autorizaron en la plataforma después de la última carga. Así no se descuentan dos
+                    veces cuando se sube la planilla nueva.
                   </p>
                 </Alerta>
               ) : null}
@@ -116,7 +146,7 @@ export default async function Permisos({ searchParams }: { searchParams: Promise
                   <p className="sub">
                     Lo va a responder <strong>{jefatura.nombre}</strong>.
                   </p>
-                  <SolicitarPermiso saldos={saldos} jefaturaNombre={jefatura.nombre} hoy={hoyChile()} />
+                  <SolicitarPermiso saldos={porComprometer} jefaturaNombre={jefatura.nombre} hoy={hoyChile()} />
                 </section>
               )}
 

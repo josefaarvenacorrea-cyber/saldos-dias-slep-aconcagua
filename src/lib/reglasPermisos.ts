@@ -162,6 +162,24 @@ export interface Saldos {
   compensatorioMin: number;
 }
 
+/** Los días se registran de medio en medio, y nunca bajan de cero. */
+const medioDia = (n: number) => Math.max(0, Math.round(n * 2) / 2);
+
+/** Lo que queda al restarle a un saldo otro saldo, por ejemplo lo que espera firma. */
+export function menos(saldos: Saldos, otros: Saldos): Saldos {
+  return {
+    feriado: medioDia(saldos.feriado - otros.feriado),
+    goce: medioDia(saldos.goce - otros.goce),
+    compensatorioMin: Math.max(0, saldos.compensatorioMin - otros.compensatorioMin),
+  };
+}
+
+/** Si en un saldo hay algo más que cero. */
+export function hayAlgo(s: Saldos): boolean {
+  return s.feriado > 0 || s.goce > 0 || s.compensatorioMin > 0;
+}
+
+
 export interface Revision {
   ok: boolean;
   /** Problema que impide enviar la solicitud. */

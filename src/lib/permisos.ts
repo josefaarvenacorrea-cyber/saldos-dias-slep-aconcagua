@@ -1,5 +1,6 @@
 import 'server-only';
 import { auditar, consulta } from './db.ts';
+import { hayAlgo, menos } from './reglasPermisos.ts';
 import { fichaDe } from './datos.ts';
 import type { ActoFirma } from './postergaciones.ts';
 import type { CausalOtros, DiaPedido, Recuperacion, Saldos, TipoPermiso } from './reglasPermisos.ts';
@@ -102,15 +103,27 @@ function nuevoCodigo(): string {
   return `MD-PM-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
 }
 
+/** Los días se registran de medio en medio, y nunca bajan de cero. */
+const medioDia = (n: number) => Math.max(0, Math.round(n * 2) / 2);
+
+// Se reexportan para que quien trabaje con saldos no tenga que importar de dos módulos.
+export { hayAlgo, menos };
+
 /**
- * Saldo que de verdad le queda a la persona.
+ * Saldo que de verdad le queda a la persona, y lo que tiene esperando firma.
  *
- * El saldo del Excel vale al momento en que se subió la planilla. Todo permiso pedido en la
- * plataforma después de esa carga todavía no está reflejado ahí, así que hay que descontarlo:
- * si no, alguien podría pedir dos veces los mismos días mientras no se sube la planilla nueva.
- * Se descuenta lo autorizado y también lo que está esperando a la jefatura.
+ * El saldo del Excel vale al momento en que se subió la planilla. Todo permiso tramitado en la
+ * plataforma después de esa carga todavía no está reflejado ahí, así que hay que descontarlo.
+ *
+ * Un permiso descuenta recién cuando queda firmado por las dos partes: mientras espera a la
+ * jefatura, los días siguen siendo de la persona, porque la jefatura todavía puede rechazarlo.
+ * Lo pendiente se devuelve aparte, en `pendientes`, por dos motivos: para poder decírselo a quien
+ * mira su saldo, y para que al pedir un permiso nuevo se cuente como comprometido. Si no, alguien
+ * podría pedir dos veces los mismos días mientras ninguno de los dos está firmado.
  */
-export async function saldosDisponibles(rut: string): Promise<{ saldos: Saldos; descontado: boolean }> {
+export async function saldosDisponibles(
+  rut: string,
+): Promise<{ saldos: Saldos; pendientes: Saldos; descontado: boolean }> {
   const ficha = await fichaDe(rut);
   const base: Saldos = {
     feriado: ficha.dias?.feriadoLegal.saldo ?? 0,
@@ -125,13 +138,20 @@ export async function saldosDisponibles(rut: string): Promise<{ saldos: Saldos; 
   );
   const fechaDe = new Map(cargas.map((c) => [c.tipo, c.subida_en]));
 
-  const usos = await consulta<{ tipo: TipoPermiso; dias: string; minutos: string; creada_en: string | Date }>(
-    `select tipo, total_dias as dias, total_minutos as minutos, creada_en
+  const usos = await consulta<{
+    tipo: TipoPermiso;
+    estado: EstadoPermiso;
+    dias: string;
+    minutos: string;
+    creada_en: string | Date;
+  }>(
+    `select tipo, estado, total_dias as dias, total_minutos as minutos, creada_en
        from permisos
       where rut = $1 and estado in ('pendiente_jefatura', 'autorizado')`,
     [rut],
   );
 
+  const pendientes: Saldos = { feriado: 0, goce: 0, compensatorioMin: 0 };
   let descontado = false;
   for (const u of usos) {
     const origen = u.tipo === 'compensatorio' ? 'descansos' : 'dias';
@@ -143,13 +163,21 @@ export async function saldosDisponibles(rut: string): Promise<{ saldos: Saldos; 
     const d = Number(u.dias);
     const m = Number(u.minutos);
     if (d <= 0 && m <= 0) continue;
-    descontado = true;
-    if (u.tipo === 'feriado') base.feriado = Math.max(0, Math.round((base.feriado - d) * 2) / 2);
-    if (u.tipo === 'goce') base.goce = Math.max(0, Math.round((base.goce - d) * 2) / 2);
-    if (u.tipo === 'compensatorio') base.compensatorioMin = Math.max(0, base.compensatorioMin - m);
+
+    if (u.estado === 'autorizado') {
+      descontado = true;
+      if (u.tipo === 'feriado') base.feriado = medioDia(base.feriado - d);
+      if (u.tipo === 'goce') base.goce = medioDia(base.goce - d);
+      if (u.tipo === 'compensatorio') base.compensatorioMin = Math.max(0, base.compensatorioMin - m);
+    } else {
+      // Todavía espera la firma de la jefatura: no descuenta, pero queda comprometido.
+      if (u.tipo === 'feriado') pendientes.feriado = medioDia(pendientes.feriado + d);
+      if (u.tipo === 'goce') pendientes.goce = medioDia(pendientes.goce + d);
+      if (u.tipo === 'compensatorio') pendientes.compensatorioMin += m;
+    }
   }
 
-  return { saldos: base, descontado };
+  return { saldos: base, pendientes, descontado };
 }
 
 export async function permisosDe(rut: string): Promise<Permiso[]> {
