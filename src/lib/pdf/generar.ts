@@ -6,6 +6,7 @@ import type { Permiso } from '../permisos.ts';
 import type { Postergacion } from '../postergaciones.ts';
 import { PermisoPdf } from './PermisoPdf.tsx';
 import { PostergacionPdf } from './PostergacionPdf.tsx';
+import type { VersionPdf } from './versiones.ts';
 
 /**
  * Arma el PDF de cada formulario a partir de los datos ya congelados en la solicitud, así que el
@@ -18,9 +19,17 @@ async function firmaDeRut(rut: string | null): Promise<string | null> {
   return firmaPorRut(rut);
 }
 
-export async function pdfDePermiso(p: Permiso): Promise<Buffer> {
-  const [solicitud, jefatura] = await Promise.all([firmaDeRut(p.rut), firmaDeRut(p.jefaturaRut)]);
-  return renderToBuffer(PermisoPdf({ p, firmas: { solicitud, jefatura } }));
+/**
+ * El formulario de un permiso. Por defecto, con todas las firmas que tenga; con la versión
+ * "funcionario", solo con la de quien lo pidió, para que la jefatura lo firme en DocDigital.
+ */
+export async function pdfDePermiso(p: Permiso, version: VersionPdf = 'ambas'): Promise<Buffer> {
+  const conJefatura = version === 'ambas';
+  const [solicitud, jefatura] = await Promise.all([
+    firmaDeRut(p.rut),
+    conJefatura ? firmaDeRut(p.jefaturaRut) : Promise.resolve(null),
+  ]);
+  return renderToBuffer(PermisoPdf({ p, firmas: { solicitud, jefatura }, version }));
 }
 
 export async function pdfDePostergacion(p: Postergacion): Promise<Buffer> {
@@ -33,18 +42,8 @@ export async function pdfDePostergacion(p: Postergacion): Promise<Buffer> {
   );
 }
 
-/** Nombre con que se archiva el documento, pensado para que ordene bien en la carpeta. */
-export function nombreArchivo(nombre: string, codigo: string): string {
-  const limpio = nombre
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^A-Za-z\s]/g, '')
-    .trim()
-    .split(/\s+/)
-    .slice(0, 3)
-    .join('_');
-  return `${limpio || 'Funcionario'}_${codigo}.pdf`;
-}
+// Vive en versiones.ts para poder probarlo sin servidor; se sigue importando desde aquí.
+export { nombreArchivo } from './versiones.ts';
 
 /** Correo institucional de una persona, para que el flujo sepa a quién escribirle. */
 export async function correoDe(rut: string | null): Promise<string | null> {

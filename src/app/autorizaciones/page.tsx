@@ -9,7 +9,8 @@ import { ANUNCIO_PERMISOS } from '@/lib/anuncio';
 import { fechaCorta, fechaHoraChile } from '@/lib/fechas';
 import { firmaDe } from '@/lib/firmas';
 import { POSTERGACION_EN_LINEA, POSTERGACION_VISIBLE, PROCESO_POSTERGACION } from '@/lib/postergacion';
-import { permisosPendientesDe, TEXTO_ESTADO_PERMISO } from '@/lib/permisos';
+import { permisosPendientesDe, permisosRespondidosPor, TEXTO_ESTADO_PERMISO, type Permiso } from '@/lib/permisos';
+import { enlacePdf, versionesPdf } from '@/lib/pdf/versiones';
 import { pendientesDeJefatura, respondidasPorJefatura, TEXTO_ESTADO } from '@/lib/postergaciones';
 import { horasTexto, nombreTipo } from '@/lib/reglasPermisos';
 import * as f from '@/lib/formato';
@@ -18,6 +19,18 @@ import { requerirUsuario } from '@/lib/sesion';
 
 export const metadata: Metadata = { title: 'Autorizaciones' };
 
+/** "2 días, del 01-12-2026 al 02-12-2026", "1 día, el 01-12-2026" o "3:30 hrs del 01-12-2026, de 09:00 a 12:30". */
+function detalleDe(p: Permiso): string {
+  if (p.tipo === 'compensatorio') {
+    return `${horasTexto(p.totalMinutos)} hrs${p.dias[0] ? ` del ${fechaCorta(p.dias[0].fecha)}` : ''}, de ${p.horaDesde} a ${p.horaHasta}`;
+  }
+  const primera = p.dias[0]?.fecha;
+  const ultima = p.dias[p.dias.length - 1]?.fecha;
+  if (!primera || !ultima) return f.dias(p.totalDias);
+  return primera === ultima
+    ? `${f.dias(p.totalDias)}, el ${fechaCorta(primera)}`
+    : `${f.dias(p.totalDias)}, del ${fechaCorta(primera)} al ${fechaCorta(ultima)}`;
+}
 
 export default async function Autorizaciones() {
   const u = await requerirUsuario();
@@ -26,12 +39,13 @@ export default async function Autorizaciones() {
   const proc = PROCESO_POSTERGACION;
   // Solo se ofrece firmar postergaciones cuando el trámite se hace en línea, y con el proceso
   // oculto no queda rastro de ellas tampoco en lo ya respondido.
-  const [pendientes, respondidas, firma, enlaces, permisos] = await Promise.all([
+  const [pendientes, respondidas, firma, enlaces, permisos, permisosRespondidos] = await Promise.all([
     POSTERGACION_EN_LINEA ? pendientesDeJefatura(u.rut ?? '') : [],
     POSTERGACION_VISIBLE ? respondidasPorJefatura(u.rut ?? '') : [],
     firmaDe(u.id),
     enlacesDe(u.rut),
     permisosPendientesDe(u.rut ?? ''),
+    permisosRespondidosPor(u.rut ?? ''),
   ]);
   const totalPendiente = pendientes.length + permisos.length;
 
@@ -66,8 +80,9 @@ export default async function Autorizaciones() {
           {!firma && totalPendiente > 0 ? (
             <Alerta tipo="advertencia" titulo="Primero guarda tu firma">
               <p>
-                Para responder necesitas tener tu firma guardada. <Link href="/mi-firma">Guárdala en Mi firma</Link> y
+                Para responder aquí necesitas tener tu firma guardada. <Link href="/mi-firma">Guárdala en Mi firma</Link> y
                 vuelve.
+                {permisos.length ? ' Si prefieres firmar los permisos por DocDigital, no la necesitas: descarga el PDF de cada uno.' : ''}
               </p>
             </Alerta>
           ) : null}
@@ -90,10 +105,7 @@ export default async function Autorizaciones() {
 
           {permisos.length ? <h2>Permisos ({permisos.length})</h2> : null}
           {permisos.map((p) => {
-            const detalle =
-              p.tipo === 'compensatorio'
-                ? `${horasTexto(p.totalMinutos)} hrs${p.dias[0] ? ` del ${fechaCorta(p.dias[0].fecha)}` : ''}, de ${p.horaDesde} a ${p.horaHasta}`
-                : `${f.dias(p.totalDias)}${p.dias.length ? `, del ${fechaCorta(p.dias[0].fecha)} al ${fechaCorta(p.dias[p.dias.length - 1].fecha)}` : ''}`;
+            const detalle = detalleDe(p);
             const nombrePermiso = `${nombreTipo(p.tipo)}${p.causal ? ` · ${p.causal}` : ''}`;
             return (
               <section className="tarjeta" key={`permiso-${p.id}`} style={{ marginBottom: 20 }}>
@@ -126,6 +138,18 @@ export default async function Autorizaciones() {
                 {firma ? (
                   <RespuestaPermiso id={p.id} nombre={p.ficha.nombre} permiso={nombrePermiso} detalle={detalle} />
                 ) : null}
+                {/* No pide la firma guardada: quien firma en DocDigital no necesita la de la plataforma. */}
+                <div className="docdigital">
+                  <p>
+                    <strong>¿Prefiere firmarlo por DocDigital?</strong> Descargue el formulario con la firma de{' '}
+                    {p.ficha.nombre}, fírmelo en DocDigital y envíelo a Gestión de Personas, que cierra el permiso en la
+                    plataforma cuando le llega. En ese caso no lo responda también aquí, porque quedaría registrado dos
+                    veces.
+                  </p>
+                  <a className="boton boton-secundario boton-chico" href={enlacePdf(p.codigo, 'funcionario')}>
+                    Descargar PDF para firmar en DocDigital
+                  </a>
+                </div>
               </section>
             );
           })}
@@ -172,9 +196,48 @@ export default async function Autorizaciones() {
             </section>
           ))}
 
+          {permisosRespondidos.length ? (
+            <details className="desplegable">
+              <summary>Permisos que ya respondiste ({permisosRespondidos.length})</summary>
+              <div className="tabla-contenedor" style={{ marginBottom: 16 }}>
+                <table className="tabla">
+                  <thead>
+                    <tr>
+                      <th>Funcionario(a)</th>
+                      <th>Permiso</th>
+                      <th>Detalle</th>
+                      <th>Estado</th>
+                      <th>Formulario</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {permisosRespondidos.map((p) => (
+                      <tr key={p.id}>
+                        <td>{p.ficha.nombre}</td>
+                        <td>
+                          {nombreTipo(p.tipo)}
+                          {p.causal ? <span className="sub"> · {p.causal}</span> : null}
+                        </td>
+                        <td>{detalleDe(p)}</td>
+                        <td>{TEXTO_ESTADO_PERMISO[p.estado]}</td>
+                        <td>
+                          {versionesPdf(p.estado).includes('ambas') ? (
+                            <a href={enlacePdf(p.codigo, 'ambas')}>PDF con las dos firmas</a>
+                          ) : (
+                            <span className="sub">Está en DocDigital</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          ) : null}
+
           {respondidas.length ? (
             <details className="desplegable">
-              <summary>Solicitudes que ya respondiste ({respondidas.length})</summary>
+              <summary>Postergaciones que ya respondiste ({respondidas.length})</summary>
               <table className="tabla">
                 <thead>
                   <tr>

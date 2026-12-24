@@ -102,9 +102,10 @@ create table if not exists permisos (
   hora_hasta text,
   total_minutos integer not null default 0,
   estado text not null default 'pendiente_jefatura'
-    check (estado in ('pendiente_jefatura', 'autorizado', 'rechazado')),
+    check (estado in ('pendiente_jefatura', 'autorizado', 'rechazado', 'firmado_docdigital')),
   firma_solicitud jsonb,
   firma_jefatura jsonb,
+  docdigital jsonb,
   creada_en timestamptz not null default now(),
   actualizada_en timestamptz not null default now()
 );
@@ -115,6 +116,40 @@ create index if not exists postergaciones_por_jefatura on postergaciones (jefatu
 create unique index if not exists postergaciones_una_por_anio on postergaciones (rut, anio)
   where estado in ('pendiente_jefatura', 'pendiente_funcionario', 'completa');
 `;
+
+/**
+ * Cambios a tablas que ya existen en producción, que `create table if not exists` no alcanza.
+ * Van aparte del esquema porque pueden llevar punto y coma adentro, y cada uno tiene que poder
+ * correr en cada arranque sin hacer nada la segunda vez.
+ */
+const MIGRACIONES = [
+  // El permiso que la jefatura firmó por DocDigital y Gestión de Personas cerró en la plataforma.
+  `alter table permisos add column if not exists docdigital jsonb`,
+  // Saca la regla vieja de estados, que no conoce firmado_docdigital, y pone la nueva. Si ya está
+  // la nueva, no toca nada. Si dos arranques corren a la vez, el segundo espera al primero, la
+  // borra y la vuelve a poner, sin error.
+  `do $$
+   declare r record;
+   begin
+     for r in
+       select conname from pg_constraint
+        where conrelid = 'permisos'::regclass and contype = 'c'
+          and pg_get_constraintdef(oid) like '%estado%'
+          and pg_get_constraintdef(oid) not like '%firmado_docdigital%'
+     loop
+       execute format('alter table permisos drop constraint if exists %I', r.conname);
+     end loop;
+     if not exists (
+       select 1 from pg_constraint
+        where conrelid = 'permisos'::regclass and contype = 'c'
+          and pg_get_constraintdef(oid) like '%firmado_docdigital%'
+     ) then
+       alter table permisos add constraint permisos_estado_check
+         check (estado in ('pendiente_jefatura', 'autorizado', 'rechazado', 'firmado_docdigital'));
+     end if;
+   end
+   $$`,
+];
 
 function urlBaseDeDatos(): string | undefined {
   const env = process.env;
@@ -167,6 +202,7 @@ async function crearMotor(): Promise<Motor> {
   for (const sentencia of ESQUEMA.split(';').map((s) => s.trim()).filter(Boolean)) {
     await motor.consulta(sentencia);
   }
+  for (const migracion of MIGRACIONES) await motor.consulta(migracion);
   return motor;
 }
 

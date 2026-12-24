@@ -75,10 +75,14 @@ async function postear(cuerpo: unknown, codigo: string): Promise<boolean> {
   }
 }
 
-/** El aviso de un permiso ya respondido por la jefatura. */
+/**
+ * El aviso de un permiso ya respondido por la jefatura en la plataforma. El firmado por DocDigital
+ * no se avisa: Gestión de Personas lo registra a mano, y si el flujo también lo hiciera quedaría
+ * registrado dos veces.
+ */
 export async function avisarPermiso(id: number): Promise<boolean> {
   const p = await permisoPorId(id);
-  if (!p || p.estado === 'pendiente_jefatura') return false;
+  if (!p || (p.estado !== 'autorizado' && p.estado !== 'rechazado')) return false;
   return postear(await cuerpoDePermiso(p), p.codigo);
 }
 

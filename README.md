@@ -2,8 +2,9 @@
 
 Plataforma para que cada funcionario del Servicio Local de Educación Pública Aconcagua consulte sus
 **días administrativos**, su **feriado legal** y sus **descansos complementarios**: saldo, historial de
-solicitudes con fechas y calendario. Solo consulta: nadie puede modificar datos desde la plataforma,
-salvo la administración al subir los Excel.
+solicitudes con fechas y calendario. Los saldos no se editan en la plataforma: vienen de los Excel que
+sube la administración. Además, los funcionarios pueden pedir permisos y sus jefaturas firmarlos
+(ver [Permisos en la plataforma](#permisos-en-la-plataforma)).
 
 La identidad visual sigue el UI Kit v3.0.1 del Kit Digital del Gobierno de Chile (colores, tipografía
 Roboto / Roboto Slab, botones, alertas, tablas) con los logos del SLEP Aconcagua.
@@ -21,6 +22,25 @@ Roboto / Roboto Slab, botones, alertas, tablas) con los logos del SLEP Aconcagua
 
 En **Funcionarios** se ve a cada persona tal como ella ve su información, y se puede restablecer su
 contraseña, desbloquearla, deshabilitar la cuenta o cambiar su correo de ingreso.
+
+## Permisos en la plataforma
+
+1. El funcionario pide el permiso en **Mis días → Permisos** y lo firma con la firma que guardó en **Mi firma**.
+2. Power Automate le avisa por correo a su jefatura, que lo responde en **Autorizaciones** con su propia firma.
+3. Con la respuesta, la plataforma le manda el PDF con las dos firmas a Power Automate, que lo archiva en
+   SharePoint y lo registra en las planillas.
+
+**Descargar el PDF.** El funcionario y la jefatura pueden descargar el formulario:
+
+- mientras espera a la jefatura, **con la firma del funcionario**, para que la jefatura lo firme en DocDigital
+  si lo prefiere;
+- cuando la jefatura ya lo respondió en la plataforma, **con las dos firmas**.
+
+**Permisos firmados por DocDigital.** Cuando el documento firmado le llega a Gestión de Personas, se marca en
+**Permisos → Firmado por DocDigital**. El permiso sale de los pendientes de la jefatura, el funcionario lo ve
+autorizado y su saldo lo descuenta. Power Automate no hace nada con esos permisos: Gestión de Personas los
+registra a mano en las planillas y archiva el PDF de DocDigital. Si se marcó por error, **Deshacer** lo deja
+otra vez esperando a la jefatura.
 
 ## Reglas de cálculo
 

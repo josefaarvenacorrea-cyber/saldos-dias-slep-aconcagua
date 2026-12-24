@@ -397,6 +397,11 @@ details.desplegable[open] > summary { border-bottom: 1px solid var(--gris-10); m
 .confirmacion-titulo { font-size: 17px; font-weight: 700; margin: 0 0 10px; }
 .confirmacion-detalle { background: #f6f9fc; border-radius: var(--radio); padding: 12px 14px; font-size: 14px; line-height: 1.8; margin-bottom: 14px; }
 .confirmacion-aviso { font-size: 13px; line-height: 1.55; color: var(--gris-40); margin: 0 0 16px; }
+/* La otra forma de firmar un permiso: descargarlo y firmarlo en DocDigital. */
+.docdigital { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--gris-10); }
+.docdigital p { font-size: 0.875rem; line-height: 1.55; margin: 0 0 10px; }
+.cierre-docdigital { margin-top: 8px; max-width: 230px; }
+.cierre-docdigital p { margin: 0 0 8px; }
 
 /* Pantalla para pedir un permiso. */
 .rejilla-tipos { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 9px; }

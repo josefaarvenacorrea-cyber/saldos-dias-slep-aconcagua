@@ -62,6 +62,9 @@ export async function responderSolicitudPermiso(_: EstadoRespuesta, form: FormDa
   const p = Number.isInteger(id) ? await permisoPorId(id) : null;
   if (!p) return { error: 'No encontré esa solicitud.' };
   if (p.jefaturaRut !== u.rut) return { error: 'Esta solicitud no está dirigida a ti.' };
+  if (p.estado === 'firmado_docdigital') {
+    return { error: 'Este permiso ya quedó firmado por DocDigital. No hace falta responderlo aquí.' };
+  }
   if (p.estado !== 'pendiente_jefatura') return { error: 'Esta solicitud ya fue respondida.' };
 
   const autoriza = String(form.get('autoriza') ?? '') === 'si';

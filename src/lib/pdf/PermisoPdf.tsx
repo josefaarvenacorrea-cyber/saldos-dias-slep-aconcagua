@@ -6,6 +6,7 @@ import type { ActoFirma } from '../postergaciones.ts';
 import { CAUSALES_OTROS, esNoHabil, horasTexto, jornadaUnica, totalRecuperado } from '../reglasPermisos.ts';
 import { AZUL, AZUL_CLARO, comunes } from './estilos.ts';
 import { LOGO_ACONCAGUA, LOGO_MINEDUC } from './logos.ts';
+import type { VersionPdf } from './versiones.ts';
 
 /** Réplica en PDF del "Formulario Solicitud de Permisos" del SLEP Aconcagua. */
 
@@ -58,6 +59,9 @@ const e = StyleSheet.create({
   mitadDer: { borderLeftWidth: 0.6, borderLeftColor: '#b9cbda', paddingLeft: 12, marginLeft: 12 },
   firmaImg: { height: 34, marginBottom: 2, objectFit: 'contain', alignSelf: 'flex-start' },
   sinFirma: { height: 34, fontSize: 7.5, fontFamily: 'Helvetica-Oblique', color: '#98a6b2', paddingTop: 12 },
+  // El espacio que queda libre para la firma que la jefatura pone en DocDigital: ocupa todo el
+  // alto del recuadro, así el pie queda a la misma altura que el del funcionario.
+  enBlanco: { flexGrow: 1, minHeight: 34 },
   firmaPie: { fontSize: 9, fontFamily: 'Helvetica-Bold', color: AZUL, marginTop: 4 },
 
   pie: { flexDirection: 'row', height: 12, marginTop: 10, marginHorizontal: -34 },
@@ -79,7 +83,15 @@ function Opcion({ texto, marcada }: { texto: string; marcada: boolean }) {
   );
 }
 
-function Firma({ acto, imagen, pie, sufijo, codigo, derecha }: { acto: ActoFirma | null; imagen?: string | null; pie: string; sufijo: string; codigo: string; derecha?: boolean }) {
+function Firma({ acto, imagen, pie, sufijo, codigo, derecha, enBlanco }: { acto: ActoFirma | null; imagen?: string | null; pie: string; sufijo: string; codigo: string; derecha?: boolean; enBlanco?: boolean }) {
+  if (enBlanco) {
+    return (
+      <View style={derecha ? [e.mitad, e.mitadDer] : e.mitad}>
+        <View style={e.enBlanco} />
+        <Text style={e.firmaPie}>{pie}</Text>
+      </View>
+    );
+  }
   return (
     <View style={derecha ? [e.mitad, e.mitadDer] : e.mitad}>
       {acto && imagen ? <Image style={e.firmaImg} src={imagen} /> : <Text style={e.sinFirma}>sin firmar</Text>}
@@ -104,7 +116,10 @@ export interface FirmasPdf {
   jefatura?: string | null;
 }
 
-export function PermisoPdf({ p, firmas = {} }: { p: Permiso; firmas?: FirmasPdf }) {
+export function PermisoPdf({ p, firmas = {}, version = 'ambas' }: { p: Permiso; firmas?: FirmasPdf; version?: VersionPdf }) {
+  // La versión para firmar en DocDigital: la jefatura no firmó aquí, así que su espacio va en
+  // blanco y no se marca ninguna respuesta.
+  const paraDocDigital = version === 'funcionario';
   const habiles = p.dias.filter((d) => !esNoHabil(d.fecha));
   const primera = habiles[0]?.fecha ?? p.dias[0]?.fecha ?? null;
   const ultima = habiles[habiles.length - 1]?.fecha ?? p.dias[p.dias.length - 1]?.fecha ?? null;
@@ -275,20 +290,35 @@ export function PermisoPdf({ p, firmas = {} }: { p: Permiso; firmas?: FirmasPdf 
           <Text style={e.apruebaLab}>Jefatura aprueba permiso</Text>
           <View style={e.siNo}>
             <Text style={e.siNoTexto}>Sí</Text>
-            <Casilla marcada={p.estado === 'autorizado'} />
+            <Casilla marcada={!paraDocDigital && p.estado === 'autorizado'} />
           </View>
           <View style={e.siNo}>
             <Text style={e.siNoTexto}>No</Text>
-            <Casilla marcada={p.estado === 'rechazado'} />
+            <Casilla marcada={!paraDocDigital && p.estado === 'rechazado'} />
           </View>
         </View>
 
         <View style={e.firmas}>
           <Firma acto={p.firmaSolicitud} imagen={firmas.solicitud} pie="Firma" sufijo="S" codigo={p.codigo} />
-          <Firma acto={p.firmaJefatura} imagen={firmas.jefatura} pie="Nombre y Firma Jefatura" sufijo="J" codigo={p.codigo} derecha />
+          <Firma
+            acto={paraDocDigital ? null : p.firmaJefatura}
+            imagen={paraDocDigital ? null : firmas.jefatura}
+            pie="Nombre y Firma Jefatura"
+            sufijo="J"
+            codigo={p.codigo}
+            derecha
+            enBlanco={paraDocDigital}
+          />
         </View>
 
-        {resuelto ? (
+        {paraDocDigital ? (
+          <Text style={comunes.verificacion}>
+            Formulario firmado por {p.firmaSolicitud?.nombre || p.ficha.nombre} en la plataforma Mis días del Servicio Local
+            de Educación Pública Aconcagua{p.firmaSolicitud ? ` el ${fechaHoraChile(p.firmaSolicitud.en)}` : ''}, para que la
+            jefatura lo firme en DocDigital. La firma de quien lo solicita puede verificarse en
+            saldos-dias-slep-aconcagua.vercel.app/verificar con el código {p.codigo}.
+          </Text>
+        ) : resuelto ? (
           <Text style={comunes.verificacion}>
             Documento generado por la plataforma Mis días del Servicio Local de Educación Pública Aconcagua. Su autenticidad
             puede verificarse en saldos-dias-slep-aconcagua.vercel.app/verificar con el código {p.codigo}. Cada firma se

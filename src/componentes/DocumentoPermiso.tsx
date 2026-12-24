@@ -4,7 +4,7 @@ import logoAconcagua from '../../public/logos/aconcagua.png';
 import { fechaCorta, fechaHoraChile } from '@/lib/fechas';
 import * as f from '@/lib/formato';
 import type { ActoFirma } from '@/lib/postergaciones';
-import type { Permiso } from '@/lib/permisos';
+import type { CierreDocDigital, Permiso } from '@/lib/permisos';
 import { CAUSALES_OTROS, esNoHabil, horasTexto, jornadaUnica, totalRecuperado } from '@/lib/reglasPermisos';
 
 /** Casilla del formulario, marcada con una X igual que en el papel. */
@@ -20,7 +20,24 @@ function Opcion({ texto, marcada }: { texto: string; marcada: boolean }) {
   );
 }
 
-function BloqueFirma({ acto, imagen, pie, sufijo, codigo }: { acto: ActoFirma | null; imagen?: string | null; pie: string; sufijo: string; codigo: string }) {
+function BloqueFirma({ acto, imagen, pie, sufijo, codigo, docdigital }: { acto: ActoFirma | null; imagen?: string | null; pie: string; sufijo: string; codigo: string; docdigital?: CierreDocDigital | null }) {
+  // La jefatura firmó en DocDigital: aquí no hay firma suya que mostrar, solo la constancia del cierre.
+  if (docdigital) {
+    return (
+      <div className="sp-firma-mitad">
+        <div className="sp-firma-img">
+          <span className="sp-sin-firma">firmado en DocDigital</span>
+        </div>
+        <div className="sp-acto">
+          <strong>FIRMADO EN DOCDIGITAL</strong>
+          Cierre registrado por Gestión de Personas
+          <br />
+          {fechaHoraChile(docdigital.en)}
+        </div>
+        <div className="sp-firma-pie">{pie}</div>
+      </div>
+    );
+  }
   return (
     <div className="sp-firma-mitad">
       <div className="sp-firma-img">
@@ -228,10 +245,23 @@ export function DocumentoPermiso({ p, firmas = {} }: { p: Permiso; firmas?: Firm
 
       <div className="sp-caja sp-firmas">
         <BloqueFirma acto={p.firmaSolicitud} imagen={firmas.solicitud} pie="Firma" sufijo="S" codigo={p.codigo} />
-        <BloqueFirma acto={p.firmaJefatura} imagen={firmas.jefatura} pie="Nombre y Firma Jefatura" sufijo="J" codigo={p.codigo} />
+        <BloqueFirma
+          acto={p.firmaJefatura}
+          imagen={firmas.jefatura}
+          pie="Nombre y Firma Jefatura"
+          sufijo="J"
+          codigo={p.codigo}
+          docdigital={p.estado === 'firmado_docdigital' ? p.docdigital : null}
+        />
       </div>
 
-      {resuelto ? (
+      {p.estado === 'firmado_docdigital' ? (
+        <p className="sp-verificacion">
+          La jefatura firmó este formulario en <strong>DocDigital</strong>: el documento firmado es el de DocDigital.
+          Gestión de Personas lo recibió y cerró el permiso en la plataforma
+          {p.docdigital ? ` el ${fechaHoraChile(p.docdigital.en)}` : ''}.
+        </p>
+      ) : resuelto ? (
         <p className="sp-verificacion">
           Documento generado por la plataforma <strong>Mis días</strong> del Servicio Local de Educación Pública Aconcagua.
           Su autenticidad puede verificarse en <strong>/verificar</strong> con el código <strong>{p.codigo}</strong>. Cada

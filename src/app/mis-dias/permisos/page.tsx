@@ -10,7 +10,8 @@ import { enlacesDe } from '@/lib/enlaces';
 import { fechaHoraChile, hoyChile } from '@/lib/fechas';
 import { firmaDe, firmaPorRut } from '@/lib/firmas';
 import { jefaturaDe } from '@/lib/jefaturas';
-import { hayAlgo, menos, permisosDe, saldosDisponibles, TEXTO_ESTADO_PERMISO } from '@/lib/permisos';
+import { hayAlgo, menos, permisosDe, saldosDisponibles, TEXTO_ESTADO_PERMISO, type Permiso } from '@/lib/permisos';
+import { enlacePdf, versionesPdf } from '@/lib/pdf/versiones';
 import { horasTexto, nombreTipo, type Saldos } from '@/lib/reglasPermisos';
 import * as f from '@/lib/formato';
 import { requerirUsuario } from '@/lib/sesion';
@@ -21,7 +22,58 @@ const ETIQUETA = {
   pendiente_jefatura: 'etiqueta-advertencia',
   autorizado: 'etiqueta-exito',
   rechazado: 'etiqueta-neutra',
+  firmado_docdigital: 'etiqueta-exito',
 } as const;
+
+/**
+ * El formulario en PDF, en la versión que corresponde a cómo va el permiso: con tu firma mientras
+ * espera a la jefatura, por si ella prefiere firmarlo en DocDigital, y con las dos firmas cuando
+ * ya respondió aquí.
+ */
+function DescargaPermiso({ p }: { p: Permiso }) {
+  const [version] = versionesPdf(p.estado);
+  return (
+    <section className="tarjeta" style={{ marginBottom: 20 }} aria-labelledby="titulo-descarga">
+      <h2 id="titulo-descarga" style={{ marginTop: 0 }}>
+        Descargar el formulario
+      </h2>
+      {version === 'funcionario' ? (
+        <>
+          <p>
+            Tu jefatura todavía no lo firma. Si prefiere firmarlo por DocDigital, descarga el formulario con tu firma y
+            envíaselo. Cuando el documento firmado le llegue a Gestión de Personas, lo cierran aquí en la plataforma.
+          </p>
+          <div className="acciones" style={{ marginBottom: 12 }}>
+            <a className="boton boton-primario boton-chico" href={enlacePdf(p.codigo, 'funcionario')}>
+              Descargar PDF con mi firma
+            </a>
+          </div>
+          <p className="sub" style={{ marginBottom: 0 }}>
+            El PDF con las dos firmas va a estar disponible cuando tu jefatura lo firme aquí en la plataforma.
+          </p>
+        </>
+      ) : version === 'ambas' ? (
+        <>
+          <p>
+            {p.estado === 'autorizado'
+              ? 'Tu jefatura autorizó este permiso y lo firmó en la plataforma.'
+              : 'Tu jefatura no aprobó este permiso, y firmó su respuesta en la plataforma.'}
+          </p>
+          <div className="acciones">
+            <a className="boton boton-primario boton-chico" href={enlacePdf(p.codigo, 'ambas')}>
+              Descargar PDF con las dos firmas
+            </a>
+          </div>
+        </>
+      ) : (
+        <p style={{ marginBottom: 0 }}>
+          Tu jefatura firmó este permiso por DocDigital, así que el documento firmado es el de DocDigital. Si necesitas una
+          copia, pídesela a Gestión de Personas.
+        </p>
+      )}
+    </section>
+  );
+}
 
 /** "2 días de feriado legal y 4 horas de descanso complementario", para contarlo en una frase. */
 function listaSaldos(s: Saldos, siNoHayNada = 'nada'): string {
@@ -74,6 +126,7 @@ export default async function Permisos({ searchParams }: { searchParams: Promise
                   Volver a mis permisos
                 </Link>
               </p>
+              <DescargaPermiso p={abierto} />
               <DocumentoPermiso p={abierto} firmas={{ solicitud: miFirma, jefatura: firmaJefatura }} />
             </>
           ) : (
@@ -117,11 +170,11 @@ export default async function Permisos({ searchParams }: { searchParams: Promise
               ) : null}
 
               {descontado ? (
-                <Alerta tipo="info" titulo="Estos saldos ya descuentan los permisos que te autorizaron aquí">
+                <Alerta tipo="info" titulo="Estos saldos ya descuentan los permisos que te autorizaron">
                   <p>
                     Las planillas de Gestión de Personas se suben cada cierto tiempo, así que a tu saldo le restamos los
-                    permisos que te autorizaron en la plataforma después de la última carga. Así no se descuentan dos
-                    veces cuando se sube la planilla nueva.
+                    permisos que te autorizaron en la plataforma o por DocDigital después de la última carga. Así no se
+                    descuentan dos veces cuando se sube la planilla nueva.
                   </p>
                 </Alerta>
               ) : null}
@@ -179,7 +232,9 @@ export default async function Permisos({ searchParams }: { searchParams: Promise
                         </td>
                         <td>{fechaHoraChile(p.creadaEn)}</td>
                         <td>
-                          <Link href={`/mis-dias/permisos?codigo=${p.codigo}`}>Ver</Link>
+                          <Link href={`/mis-dias/permisos?codigo=${p.codigo}`}>
+                            {versionesPdf(p.estado).length ? 'Ver o descargar' : 'Ver'}
+                          </Link>
                         </td>
                       </tr>
                     ))}

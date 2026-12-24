@@ -42,6 +42,17 @@ export async function POST(req: Request) {
   if (!permiso && !postergacion) {
     return NextResponse.json({ error: 'No existe ese documento.' }, { status: 404 });
   }
+  if (permiso?.estado === 'firmado_docdigital') {
+    await auditar('integracion', 'integracion.avisar', { codigo, enviado: false });
+    return NextResponse.json(
+      {
+        enviado: false,
+        codigo,
+        motivo: 'Este permiso se firmó por DocDigital: lo registra Gestión de Personas a mano y el flujo no lo procesa.',
+      },
+      { status: 409 },
+    );
+  }
 
   // Se reenvía el aviso que corresponde al estado en que está el documento ahora, no siempre el de
   // cierre: una solicitud esperando firma vuelve a avisarle a quien le toca firmar.

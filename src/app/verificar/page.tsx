@@ -55,12 +55,24 @@ export default async function Verificar({ searchParams }: { searchParams: Promis
             <>
               <Alerta
                 tipo={permiso.estado === 'autorizado' ? 'exito' : 'info'}
-                titulo={permiso.estado === 'autorizado' ? 'Documento auténtico' : 'El código existe, pero el permiso no está aprobado'}
+                titulo={
+                  permiso.estado === 'autorizado'
+                    ? 'Documento auténtico'
+                    : permiso.estado === 'firmado_docdigital'
+                      ? 'El código existe y la jefatura lo firmó por DocDigital'
+                      : 'El código existe, pero el permiso no está aprobado'
+                }
               >
                 <p>
                   Formulario de solicitud de permisos de {permiso.ficha.nombre}, RUN {permiso.ficha.rutTexto}.{' '}
                   {TEXTO_ESTADO_PERMISO[permiso.estado]}.
                 </p>
+                {permiso.estado === 'firmado_docdigital' ? (
+                  <p>
+                    Aquí se puede verificar la firma de quien lo solicitó. La de la jefatura no se hizo en esta plataforma:
+                    se verifica en DocDigital.
+                  </p>
+                ) : null}
               </Alerta>
               <table className="tabla">
                 <tbody>
@@ -94,7 +106,9 @@ export default async function Verificar({ searchParams }: { searchParams: Promis
                     <td>
                       {permiso.firmaJefatura
                         ? `${permiso.firmaJefatura.nombre} · ${fechaHoraChile(permiso.firmaJefatura.en)}`
-                        : 'Sin firmar'}
+                        : permiso.docdigital
+                          ? `En DocDigital · Gestión de Personas cerró el permiso el ${fechaHoraChile(permiso.docdigital.en)}`
+                          : 'Sin firmar'}
                     </td>
                   </tr>
                 </tbody>

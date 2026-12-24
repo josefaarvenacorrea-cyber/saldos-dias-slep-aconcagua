@@ -2,8 +2,10 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { ipActual } from '@/lib/acto';
 import { auditar, consulta } from '@/lib/db';
 import { activarCarga, sincronizarUsuarios } from '@/lib/datos';
+import { deshacerDocDigital, marcarFirmadoDocDigital } from '@/lib/permisos';
 import { ADMIN_EMAIL, requerirAdmin } from '@/lib/sesion';
 
 const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -78,4 +80,34 @@ export async function usarCarga(form: FormData): Promise<void> {
   await activarCarga(idDe(form), admin.email ?? 'admin');
   revalidatePath('/admin', 'layout');
   redirect('/admin/cargas?ok=version');
+}
+
+/** Las pantallas donde se ve el estado de un permiso, para que no muestren uno viejo. */
+function refrescarPermisos() {
+  revalidatePath('/admin/permisos');
+  revalidatePath('/mis-dias/permisos');
+  revalidatePath('/autorizaciones');
+}
+
+/**
+ * Cierra en la plataforma un permiso que la jefatura firmó por DocDigital. Power Automate no lo
+ * procesa: el registro en las planillas lo hace Gestión de Personas a mano.
+ */
+export async function marcarDocDigital(form: FormData): Promise<void> {
+  const admin = await requerirAdmin();
+  const codigo = await marcarFirmadoDocDigital(idDe(form), {
+    por: admin.email ?? 'admin',
+    en: new Date().toISOString(),
+    ip: await ipActual(),
+  });
+  refrescarPermisos();
+  redirect(codigo ? `/admin/permisos?ok=docdigital&codigo=${codigo}` : '/admin/permisos?error=no-pendiente');
+}
+
+/** Por si se marcó el permiso equivocado: vuelve a quedar esperando a la jefatura. */
+export async function deshacerCierreDocDigital(form: FormData): Promise<void> {
+  const admin = await requerirAdmin();
+  const codigo = await deshacerDocDigital(idDe(form), admin.email ?? 'admin');
+  refrescarPermisos();
+  redirect(codigo ? `/admin/permisos?ok=deshecho&codigo=${codigo}` : '/admin/permisos?error=no-docdigital');
 }

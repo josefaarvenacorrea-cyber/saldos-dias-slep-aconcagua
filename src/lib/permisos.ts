@@ -9,9 +9,21 @@ import type { Cursor } from './integracion.ts';
 /**
  * Solicitudes de permiso del "Formulario Solicitud de Permisos": el funcionario pide y firma,
  * la jefatura autoriza o rechaza y firma, y queda emitido el formulario con las dos firmas.
+ *
+ * La jefatura también puede firmarlo fuera de la plataforma, en DocDigital, con el PDF que trae
+ * solo la firma del funcionario. Ese documento le llega a Gestión de Personas, que lo registra a
+ * mano en sus planillas y cierra el permiso aquí como firmado por DocDigital. Power Automate no
+ * hace nada con esos permisos: si los procesara, quedarían registrados dos veces.
  */
 
-export type EstadoPermiso = 'pendiente_jefatura' | 'autorizado' | 'rechazado';
+export type EstadoPermiso = 'pendiente_jefatura' | 'autorizado' | 'rechazado' | 'firmado_docdigital';
+
+/** Quién cerró en la plataforma el permiso firmado por DocDigital, cuándo y desde dónde. */
+export interface CierreDocDigital {
+  por: string;
+  en: string;
+  ip: string | null;
+}
 
 /** Copia de los datos de la persona al momento de pedir, para que el documento no cambie después. */
 export interface FichaPermiso {
@@ -43,6 +55,7 @@ export interface Permiso {
   estado: EstadoPermiso;
   firmaSolicitud: ActoFirma | null;
   firmaJefatura: ActoFirma | null;
+  docdigital: CierreDocDigital | null;
   creadaEn: Date;
   actualizadaEn: Date;
 }
@@ -66,12 +79,13 @@ type Fila = {
   estado: EstadoPermiso;
   firma_solicitud: ActoFirma | null;
   firma_jefatura: ActoFirma | null;
+  docdigital: CierreDocDigital | null;
   creada_en: string | Date;
   actualizada_en: string | Date;
 };
 
 const COLUMNAS = `id, codigo, rut, jefatura_rut, ficha, tipo, causal, detalle, certificado, dias, recuperacion,
-  total_dias, hora_desde, hora_hasta, total_minutos, estado, firma_solicitud, firma_jefatura,
+  total_dias, hora_desde, hora_hasta, total_minutos, estado, firma_solicitud, firma_jefatura, docdigital,
   creada_en, actualizada_en`;
 
 function desdeFila(f: Fila): Permiso {
@@ -94,6 +108,7 @@ function desdeFila(f: Fila): Permiso {
     estado: f.estado,
     firmaSolicitud: f.firma_solicitud,
     firmaJefatura: f.firma_jefatura,
+    docdigital: f.docdigital ?? null,
     creadaEn: new Date(f.creada_en),
     actualizadaEn: new Date(f.actualizada_en),
   };
@@ -115,8 +130,9 @@ export { hayAlgo, menos };
  * El saldo del Excel vale al momento en que se subió la planilla. Todo permiso tramitado en la
  * plataforma después de esa carga todavía no está reflejado ahí, así que hay que descontarlo.
  *
- * Un permiso descuenta recién cuando queda firmado por las dos partes: mientras espera a la
- * jefatura, los días siguen siendo de la persona, porque la jefatura todavía puede rechazarlo.
+ * Un permiso descuenta recién cuando queda firmado por las dos partes, aquí o en DocDigital:
+ * mientras espera a la jefatura, los días siguen siendo de la persona, porque la jefatura todavía
+ * puede rechazarlo.
  * Lo pendiente se devuelve aparte, en `pendientes`, por dos motivos: para poder decírselo a quien
  * mira su saldo, y para que al pedir un permiso nuevo se cuente como comprometido. Si no, alguien
  * podría pedir dos veces los mismos días mientras ninguno de los dos está firmado.
@@ -147,7 +163,7 @@ export async function saldosDisponibles(
   }>(
     `select tipo, estado, total_dias as dias, total_minutos as minutos, creada_en
        from permisos
-      where rut = $1 and estado in ('pendiente_jefatura', 'autorizado')`,
+      where rut = $1 and estado in ('pendiente_jefatura', 'autorizado', 'firmado_docdigital')`,
     [rut],
   );
 
@@ -164,7 +180,8 @@ export async function saldosDisponibles(
     const m = Number(u.minutos);
     if (d <= 0 && m <= 0) continue;
 
-    if (u.estado === 'autorizado') {
+    // Firmado por DocDigital es tan autorizado como firmado aquí: también descuenta.
+    if (u.estado === 'autorizado' || u.estado === 'firmado_docdigital') {
       descontado = true;
       if (u.tipo === 'feriado') base.feriado = medioDia(base.feriado - d);
       if (u.tipo === 'goce') base.goce = medioDia(base.goce - d);
@@ -198,6 +215,17 @@ export async function permisoPorId(id: number): Promise<Permiso | null> {
 export async function permisosPendientesDe(rutJefatura: string): Promise<Permiso[]> {
   const filas = await consulta<Fila>(
     `select ${COLUMNAS} from permisos where jefatura_rut = $1 and estado = 'pendiente_jefatura' order by creada_en`,
+    [rutJefatura],
+  );
+  return filas.map(desdeFila);
+}
+
+/** Los permisos que una jefatura ya respondió, aquí o en DocDigital, del más reciente al más antiguo. */
+export async function permisosRespondidosPor(rutJefatura: string): Promise<Permiso[]> {
+  const filas = await consulta<Fila>(
+    `select ${COLUMNAS} from permisos
+      where jefatura_rut = $1 and estado <> 'pendiente_jefatura'
+      order by actualizada_en desc limit 100`,
     [rutJefatura],
   );
   return filas.map(desdeFila);
@@ -298,8 +326,39 @@ export async function responderPermiso(id: number, autoriza: boolean, firma: Act
   await auditar(firma.rut, 'permiso.respuesta', { codigo: filas[0].codigo, autoriza });
 }
 
+/**
+ * Gestión de Personas cierra un permiso que la jefatura firmó por DocDigital, cuando ya tiene el
+ * documento firmado. Solo se puede mientras el permiso espera a la jefatura: si ya lo respondió
+ * aquí, está firmado y registrado. Devuelve el código, o null si el permiso ya no esperaba.
+ */
+export async function marcarFirmadoDocDigital(id: number, cierre: CierreDocDigital): Promise<string | null> {
+  const filas = await consulta<{ codigo: string; rut: string }>(
+    `update permisos set estado = 'firmado_docdigital', docdigital = $2::jsonb, actualizada_en = now()
+      where id = $1 and estado = 'pendiente_jefatura'
+      returning codigo, rut`,
+    [id, JSON.stringify(cierre)],
+  );
+  if (!filas.length) return null;
+  await auditar(cierre.por, 'permiso.docdigital', { codigo: filas[0].codigo, funcionario: filas[0].rut });
+  return filas[0].codigo;
+}
+
+/** Por si se marcó el permiso equivocado: vuelve a quedar esperando a la jefatura. */
+export async function deshacerDocDigital(id: number, actor: string): Promise<string | null> {
+  const filas = await consulta<{ codigo: string; rut: string }>(
+    `update permisos set estado = 'pendiente_jefatura', docdigital = null, actualizada_en = now()
+      where id = $1 and estado = 'firmado_docdigital'
+      returning codigo, rut`,
+    [id],
+  );
+  if (!filas.length) return null;
+  await auditar(actor, 'permiso.docdigital_deshecho', { codigo: filas[0].codigo, funcionario: filas[0].rut });
+  return filas[0].codigo;
+}
+
 export const TEXTO_ESTADO_PERMISO: Record<EstadoPermiso, string> = {
   pendiente_jefatura: 'Esperando a tu jefatura',
   autorizado: 'Autorizado',
   rechazado: 'Rechazado',
+  firmado_docdigital: 'Autorizado por DocDigital',
 };

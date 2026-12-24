@@ -846,3 +846,42 @@ test('Avisos: las columnas con fórmula de la hoja de detalle van calculadas', a
   );
   assert.equal(a.textoDeUso('Feriado Legal', 4, '2026-06-30'), 'Feriado Legal, 4 día(s) desde 30-06-2026');
 });
+
+test('PDF del permiso: con la firma del funcionario mientras espera, con las dos cuando la jefatura respondió', async () => {
+  const v = await import('../src/lib/pdf/versiones.ts');
+  // Mientras espera a la jefatura solo existe la versión para firmar en DocDigital.
+  assert.deepEqual(v.versionesPdf('pendiente_jefatura'), ['funcionario']);
+  // Respondido aquí, solo la de las dos firmas: firmar afuera la de una lo registraría dos veces.
+  assert.deepEqual(v.versionesPdf('autorizado'), ['ambas']);
+  assert.deepEqual(v.versionesPdf('rechazado'), ['ambas']);
+  // Firmado por DocDigital: el documento firmado es el de DocDigital, la plataforma no arma ninguno.
+  assert.deepEqual(v.versionesPdf('firmado_docdigital'), []);
+
+  // Cada rechazo dice por qué, para quien apretó el botón.
+  assert.equal(v.motivoSinVersion('pendiente_jefatura', 'funcionario'), null);
+  assert.equal(v.motivoSinVersion('autorizado', 'ambas'), null);
+  assert.match(v.motivoSinVersion('pendiente_jefatura', 'ambas') ?? '', /todavía no firma/);
+  assert.match(v.motivoSinVersion('autorizado', 'funcionario') ?? '', /ya respondió/);
+  assert.match(v.motivoSinVersion('rechazado', 'funcionario') ?? '', /ya respondió/);
+  assert.match(v.motivoSinVersion('firmado_docdigital', 'funcionario') ?? '', /DocDigital/);
+  assert.match(v.motivoSinVersion('firmado_docdigital', 'ambas') ?? '', /DocDigital/);
+
+  // El parámetro de la dirección: 1 y 2, y nada más.
+  assert.equal(v.versionDelParametro('1'), 'funcionario');
+  assert.equal(v.versionDelParametro('2'), 'ambas');
+  for (const malo of ['', '0', '3', 'uno', 'constructor', '__proto__']) assert.equal(v.versionDelParametro(malo), null);
+
+  // El enlace descarga, no abre.
+  assert.equal(v.enlacePdf('MD-PM-ABC123', 'funcionario'), '/api/documentos/MD-PM-ABC123?firmas=1&descargar=1');
+  assert.equal(v.enlacePdf('MD-PM-ABC123', 'ambas'), '/api/documentos/MD-PM-ABC123?firmas=2&descargar=1');
+
+  // El nombre del archivo: el de siempre para el formulario completo, que es el que se archiva, y
+  // con un agregado para la versión de una firma, así nadie la confunde con el completo.
+  assert.equal(v.nombreArchivo('María José Núñez Soto', 'MD-PM-ABC123'), 'Maria_Jose_Nunez_MD-PM-ABC123.pdf');
+  assert.equal(v.nombreArchivo('María José Núñez Soto', 'MD-PM-ABC123', 'ambas'), 'Maria_Jose_Nunez_MD-PM-ABC123.pdf');
+  assert.equal(
+    v.nombreArchivo('María José Núñez Soto', 'MD-PM-ABC123', 'funcionario'),
+    'Maria_Jose_Nunez_MD-PM-ABC123_para_firma_jefatura.pdf',
+  );
+  assert.equal(v.nombreArchivo('', 'MD-PM-ABC123'), 'Funcionario_MD-PM-ABC123.pdf');
+});
