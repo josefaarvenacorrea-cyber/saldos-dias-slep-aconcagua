@@ -884,4 +884,12 @@ test('PDF del permiso: con la firma del funcionario mientras espera, con las dos
     'Maria_Jose_Nunez_MD-PM-ABC123_para_firma_jefatura.pdf',
   );
   assert.equal(v.nombreArchivo('', 'MD-PM-ABC123'), 'Funcionario_MD-PM-ABC123.pdf');
+
+  // El PDF para DocDigital viene con "Sí": firmarlo allá es aprobarlo.
+  assert.deepEqual(v.casillasJefatura('pendiente_jefatura', 'funcionario'), { si: true, no: false });
+  // En pantalla, mientras espera, no hay nada marcado.
+  assert.deepEqual(v.casillasJefatura('pendiente_jefatura'), { si: false, no: false });
+  assert.deepEqual(v.casillasJefatura('autorizado', 'ambas'), { si: true, no: false });
+  assert.deepEqual(v.casillasJefatura('rechazado', 'ambas'), { si: false, no: true });
+  assert.deepEqual(v.casillasJefatura('firmado_docdigital'), { si: true, no: false });
 });

@@ -6,7 +6,7 @@ import type { ActoFirma } from '../postergaciones.ts';
 import { CAUSALES_OTROS, esNoHabil, horasTexto, jornadaUnica, totalRecuperado } from '../reglasPermisos.ts';
 import { AZUL, AZUL_CLARO, comunes } from './estilos.ts';
 import { LOGO_ACONCAGUA, LOGO_MINEDUC } from './logos.ts';
-import type { VersionPdf } from './versiones.ts';
+import { casillasJefatura, type VersionPdf } from './versiones.ts';
 
 /** Réplica en PDF del "Formulario Solicitud de Permisos" del SLEP Aconcagua. */
 
@@ -120,6 +120,7 @@ export function PermisoPdf({ p, firmas = {}, version = 'ambas' }: { p: Permiso; 
   // La versión para firmar en DocDigital: la jefatura no firmó aquí, así que su espacio va en
   // blanco y no se marca ninguna respuesta.
   const paraDocDigital = version === 'funcionario';
+  const casillas = casillasJefatura(p.estado, version);
   const habiles = p.dias.filter((d) => !esNoHabil(d.fecha));
   const primera = habiles[0]?.fecha ?? p.dias[0]?.fecha ?? null;
   const ultima = habiles[habiles.length - 1]?.fecha ?? p.dias[p.dias.length - 1]?.fecha ?? null;
@@ -290,11 +291,11 @@ export function PermisoPdf({ p, firmas = {}, version = 'ambas' }: { p: Permiso; 
           <Text style={e.apruebaLab}>Jefatura aprueba permiso</Text>
           <View style={e.siNo}>
             <Text style={e.siNoTexto}>Sí</Text>
-            <Casilla marcada={!paraDocDigital && p.estado === 'autorizado'} />
+            <Casilla marcada={casillas.si} />
           </View>
           <View style={e.siNo}>
             <Text style={e.siNoTexto}>No</Text>
-            <Casilla marcada={!paraDocDigital && p.estado === 'rechazado'} />
+            <Casilla marcada={casillas.no} />
           </View>
         </View>
 
@@ -315,7 +316,8 @@ export function PermisoPdf({ p, firmas = {}, version = 'ambas' }: { p: Permiso; 
           <Text style={comunes.verificacion}>
             Formulario firmado por {p.firmaSolicitud?.nombre || p.ficha.nombre} en la plataforma Mis días del Servicio Local
             de Educación Pública Aconcagua{p.firmaSolicitud ? ` el ${fechaHoraChile(p.firmaSolicitud.en)}` : ''}, para que la
-            jefatura lo firme en DocDigital. La firma de quien lo solicita puede verificarse en
+            jefatura lo firme en DocDigital. Al firmarlo, la jefatura aprueba el permiso. La firma de quien lo solicita
+            puede verificarse en
             saldos-dias-slep-aconcagua.vercel.app/verificar con el código {p.codigo}.
           </Text>
         ) : resuelto ? (

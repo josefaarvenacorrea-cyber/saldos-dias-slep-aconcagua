@@ -5,6 +5,7 @@ import { fechaCorta, fechaHoraChile } from '@/lib/fechas';
 import * as f from '@/lib/formato';
 import type { ActoFirma } from '@/lib/postergaciones';
 import type { CierreDocDigital, Permiso } from '@/lib/permisos';
+import { casillasJefatura } from '@/lib/pdf/versiones';
 import { CAUSALES_OTROS, esNoHabil, horasTexto, jornadaUnica, totalRecuperado } from '@/lib/reglasPermisos';
 
 /** Casilla del formulario, marcada con una X igual que en el papel. */
@@ -234,11 +235,11 @@ export function DocumentoPermiso({ p, firmas = {} }: { p: Permiso; firmas?: Firm
         <span className="sp-si-no">
           <span>
             Sí
-            <Casilla marcada={p.estado === 'autorizado'} />
+            <Casilla marcada={casillasJefatura(p.estado).si} />
           </span>
           <span>
             No
-            <Casilla marcada={p.estado === 'rechazado'} />
+            <Casilla marcada={casillasJefatura(p.estado).no} />
           </span>
         </span>
       </div>

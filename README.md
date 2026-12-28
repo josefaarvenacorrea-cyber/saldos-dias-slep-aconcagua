@@ -32,8 +32,9 @@ contraseña, desbloquearla, deshabilitar la cuenta o cambiar su correo de ingres
 
 **Descargar el PDF.** El funcionario y la jefatura pueden descargar el formulario:
 
-- mientras espera a la jefatura, **con la firma del funcionario**, para que la jefatura lo firme en DocDigital
-  si lo prefiere;
+- mientras espera a la jefatura, **con la firma del funcionario** y «Sí» ya marcado en «Jefatura aprueba
+  permiso», para que la jefatura lo apruebe firmándolo en DocDigital si lo prefiere. Si no lo aprueba, lo
+  responde en la plataforma con «No apruebo»;
 - cuando la jefatura ya lo respondió en la plataforma, **con las dos firmas**.
 
 **Permisos firmados por DocDigital.** Cuando el documento firmado le llega a Gestión de Personas, se marca en

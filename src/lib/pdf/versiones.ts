@@ -4,9 +4,10 @@ import type { EstadoPermiso } from '../permisos.ts';
  * El PDF de un permiso se descarga en dos versiones.
  *
  * - "funcionario": solo con la firma de quien lo pidió, y el espacio de la jefatura en blanco para
- *   que lo firme fuera de la plataforma, en DocDigital. Se ofrece mientras el permiso espera a la
- *   jefatura. Después ya no: si respondió aquí, el formulario quedó firmado y Power Automate lo
- *   registró, y firmarlo otra vez afuera lo haría quedar registrado dos veces.
+ *   que lo firme fuera de la plataforma, en DocDigital. Viene marcado "Sí": firmarlo allá es
+ *   aprobarlo (ver casillasJefatura). Se ofrece mientras el permiso espera a la jefatura. Después
+ *   ya no: si respondió aquí, el formulario quedó firmado y Power Automate lo registró, y firmarlo
+ *   otra vez afuera lo haría quedar registrado dos veces.
  * - "ambas": con la firma de quien lo pidió y la de la jefatura, apenas la jefatura responde en la
  *   plataforma. Es el mismo documento que se archiva y se manda por correo.
  *
@@ -19,6 +20,17 @@ export function versionesPdf(estado: EstadoPermiso): VersionPdf[] {
   if (estado === 'pendiente_jefatura') return ['funcionario'];
   if (estado === 'autorizado' || estado === 'rechazado') return ['ambas'];
   return [];
+}
+
+/**
+ * Qué casilla de "Jefatura aprueba permiso" va marcada. El PDF para DocDigital ya viene con "Sí",
+ * como lo definió Gestión de Personas: firmarlo allá es aprobarlo. Si la jefatura no lo aprueba,
+ * no lo firma allá y lo responde en la plataforma con "No apruebo". Sin versión es el formulario
+ * en pantalla, donde el permiso cerrado por DocDigital cuenta como aprobado.
+ */
+export function casillasJefatura(estado: EstadoPermiso, version?: VersionPdf): { si: boolean; no: boolean } {
+  if (version === 'funcionario') return { si: true, no: false };
+  return { si: estado === 'autorizado' || estado === 'firmado_docdigital', no: estado === 'rechazado' };
 }
 
 /** Por qué no se puede descargar esa versión, dicho para quien apretó el botón. Null si se puede. */

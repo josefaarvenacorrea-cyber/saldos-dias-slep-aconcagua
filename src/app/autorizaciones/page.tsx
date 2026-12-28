@@ -82,7 +82,7 @@ export default async function Autorizaciones() {
               <p>
                 Para responder aquí necesitas tener tu firma guardada. <Link href="/mi-firma">Guárdala en Mi firma</Link> y
                 vuelve.
-                {permisos.length ? ' Si prefieres firmar los permisos por DocDigital, no la necesitas: descarga el PDF de cada uno.' : ''}
+                {permisos.length ? ' Si prefieres aprobar los permisos firmándolos por DocDigital, no la necesitas: descarga el PDF de cada uno.' : ''}
               </p>
             </Alerta>
           ) : null}
@@ -142,9 +142,10 @@ export default async function Autorizaciones() {
                 <div className="docdigital">
                   <p>
                     <strong>¿Prefiere firmarlo por DocDigital?</strong> Descargue el formulario con la firma de{' '}
-                    {p.ficha.nombre}, fírmelo en DocDigital y envíelo a Gestión de Personas, que cierra el permiso en la
-                    plataforma cuando le llega. En ese caso no lo responda también aquí, porque quedaría registrado dos
-                    veces.
+                    {p.ficha.nombre}: viene marcado «Sí», así que al firmarlo en DocDigital usted aprueba el permiso.
+                    Envíelo a Gestión de Personas, que lo cierra en la plataforma cuando le llega, y no lo responda
+                    también aquí, porque quedaría registrado dos veces. Si no lo aprueba, respóndalo aquí con «No
+                    apruebo».
                   </p>
                   <a className="boton boton-secundario boton-chico" href={enlacePdf(p.codigo, 'funcionario')}>
                     Descargar PDF para firmar en DocDigital
