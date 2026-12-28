@@ -67,6 +67,11 @@ create table if not exists firmas (
   imagen text not null,
   guardada_en timestamptz not null default now()
 );
+create table if not exists firmas_estampadas (
+  hash text primary key,
+  imagen text not null,
+  guardada_en timestamptz not null default now()
+);
 create table if not exists postergaciones (
   id serial primary key,
   codigo text unique not null,

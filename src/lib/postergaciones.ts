@@ -23,6 +23,12 @@ export interface ActoFirma {
   rut: string;
   en: string;
   ip: string | null;
+  /**
+   * Hash de la imagen que se estampó al firmar, cuya copia queda en firmas_estampadas, para que el
+   * documento la siga mostrando aunque la persona cambie o borre su firma después. Lo firmado antes
+   * de que se guardaran estas copias no lo tiene.
+   */
+  hashImagen?: string;
 }
 
 /** Copia de los datos de la persona al momento de solicitar, para que el documento no cambie después. */

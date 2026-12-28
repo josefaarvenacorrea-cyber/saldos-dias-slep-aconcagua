@@ -117,7 +117,7 @@ export async function pedirPermiso(_: EstadoPermisoForm, form: FormData): Promis
     horaDesde: porHoras ? horaDesde : null,
     horaHasta: porHoras ? horaHasta : null,
     totalMinutos: porHoras ? totalMinutos(horaDesde, horaHasta) : 0,
-    firma: await actoDe(d?.nombre || u.nombre || '', formatearRut(u.rut)),
+    firma: await actoDe(d?.nombre || u.nombre || '', formatearRut(u.rut), firma),
   });
   // La jefatura se entera por correo de que tiene algo pendiente de firma.
   await avisarPermisoPendiente(creado.id);

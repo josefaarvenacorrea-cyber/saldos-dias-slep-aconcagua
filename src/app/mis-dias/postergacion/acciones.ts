@@ -87,7 +87,7 @@ export async function solicitar(_: EstadoPaso, form: FormData): Promise<EstadoPa
     },
     diasSolicitados: dias,
     fechaInicio,
-    firma: await actoDe(d?.nombre || u.nombre || '', formatearRut(u.rut)),
+    firma: await actoDe(d?.nombre || u.nombre || '', formatearRut(u.rut), firma),
   });
   await avisarPostergacionPendiente(creada.id);
 
@@ -129,7 +129,7 @@ export async function aceptar(_: EstadoPaso, form: FormData): Promise<EstadoPaso
   }
 
   const d = (await fichaDe(u.rut)).dotacion;
-  await responderFuncionario(p.id, acepta, dias, await actoDe(d?.nombre || u.nombre || '', formatearRut(u.rut)));
+  await responderFuncionario(p.id, acepta, dias, await actoDe(d?.nombre || u.nombre || '', formatearRut(u.rut), firma));
   await avisarPostergacion(p.id);
 
   revalidatePath('/mis-dias/postergacion');

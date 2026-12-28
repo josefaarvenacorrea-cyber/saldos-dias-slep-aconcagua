@@ -29,6 +29,10 @@ export default async function MiFirma() {
               Se aplica únicamente cuando tú presionas firmar y confirmas, y de cada firma queda registro con tu nombre, tu
               RUN, la fecha, la hora y la dirección desde la que firmaste. Nadie más puede usar tu firma ni descargarla.
             </p>
+            <p>
+              Si después cambias o borras tu firma, lo que ya firmaste no cambia: cada documento conserva la firma con
+              que lo firmaste.
+            </p>
           </Alerta>
 
           <CapturaFirma firmaGuardada={firma} />

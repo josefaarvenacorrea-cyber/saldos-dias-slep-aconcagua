@@ -8,7 +8,8 @@ import { FormularioAceptacion, FormularioSolicitud } from '@/componentes/PasosPo
 import { fichaDe } from '@/lib/datos';
 import { fechaCorta, hoyChile } from '@/lib/fechas';
 import { feriadoPorVencer, feriadoPostergable } from '@/lib/feriado';
-import { firmaDe, firmaPorRut } from '@/lib/firmas';
+import { firmaDe, fuentesDeFirma } from '@/lib/firmas';
+import { imagenesDePostergacion } from '@/lib/firmasEstampadas';
 import { jefaturaDe } from '@/lib/jefaturas';
 import {
   etapaPostergacion,
@@ -163,6 +164,9 @@ export default async function Postergacion() {
   const fl = ficha.dias?.feriadoLegal;
   const postergable = fl ? feriadoPostergable(fl) : 0;
   const porVencer = fl ? feriadoPorVencer(fl) : 0;
+  // Las imágenes con que se firmó cada sección, igual que en el PDF, no las que cada uno tenga
+  // guardadas hoy.
+  const firmas = solicitud ? await imagenesDePostergacion(solicitud, fuentesDeFirma) : {};
 
   const marco = (contenido: React.ReactNode) => (
     <Marco usuario={u} enlaces={enlaces}>
@@ -182,7 +186,6 @@ export default async function Postergacion() {
 
   // ---- Mientras el trámite se haga en papel: se explica, se descarga el Word y nada se firma aquí ----
   if (!POSTERGACION_EN_LINEA) {
-    const firmaJefatura = solicitud ? await firmaPorRut(solicitud.jefaturaRut) : null;
     const cerrada = solicitud ? solicitud.estado !== 'pendiente_jefatura' && solicitud.estado !== 'pendiente_funcionario' : false;
     return marco(
       <>
@@ -192,14 +195,7 @@ export default async function Postergacion() {
         {solicitud ? (
           <>
             <h2>{cerrada ? 'Tu formulario' : 'Lo que firmaste en la plataforma'}</h2>
-            <DocumentoPostergacion
-              p={solicitud}
-              firmas={{
-                solicitud: miFirma,
-                jefatura: firmaJefatura,
-                aceptacion: solicitud.firmaAceptacion ? miFirma : null,
-              }}
-            />
+            <DocumentoPostergacion p={solicitud} firmas={firmas} />
           </>
         ) : null}
       </>,
@@ -208,12 +204,6 @@ export default async function Postergacion() {
 
   // ---- El documento, cuando ya hay una solicitud ----
   if (solicitud) {
-    const [firmaJefatura] = await Promise.all([firmaPorRut(solicitud.jefaturaRut)]);
-    const firmas = {
-      solicitud: miFirma,
-      jefatura: firmaJefatura,
-      aceptacion: solicitud.firmaAceptacion ? miFirma : null,
-    };
     const paso = solicitud.estado === 'pendiente_jefatura' ? 2 : solicitud.estado === 'pendiente_funcionario' ? 3 : 4;
 
     const estadoAviso = {

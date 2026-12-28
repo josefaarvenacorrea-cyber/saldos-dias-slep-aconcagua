@@ -39,7 +39,7 @@ export async function responder(_: EstadoRespuesta, form: FormData): Promise<Est
 
   const autoriza = String(form.get('autoriza') ?? '') === 'si';
   const d = (await fichaDe(u.rut)).dotacion;
-  await responderJefatura(p.id, autoriza, await actoDe(d?.nombre || u.nombre || '', formatearRut(u.rut)));
+  await responderJefatura(p.id, autoriza, await actoDe(d?.nombre || u.nombre || '', formatearRut(u.rut), firma));
   // Si autorizó el feriado, el proceso cerró. Si lo denegó y propuso postergar, la solicitud vuelve
   // al funcionario para su firma de la sección III. Cada función avisa solo en su caso.
   await avisarPostergacion(p.id);
@@ -69,7 +69,7 @@ export async function responderSolicitudPermiso(_: EstadoRespuesta, form: FormDa
 
   const autoriza = String(form.get('autoriza') ?? '') === 'si';
   const d = (await fichaDe(u.rut)).dotacion;
-  await responderPermiso(p.id, autoriza, await actoDe(d?.nombre || u.nombre || '', formatearRut(u.rut)));
+  await responderPermiso(p.id, autoriza, await actoDe(d?.nombre || u.nombre || '', formatearRut(u.rut), firma));
   await avisarPermiso(p.id);
 
   revalidatePath('/autorizaciones');

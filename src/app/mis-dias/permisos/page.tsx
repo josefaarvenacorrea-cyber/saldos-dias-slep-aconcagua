@@ -8,7 +8,8 @@ import { SolicitarPermiso } from '@/componentes/SolicitarPermiso';
 import { fichaDe } from '@/lib/datos';
 import { enlacesDe } from '@/lib/enlaces';
 import { fechaHoraChile, hoyChile } from '@/lib/fechas';
-import { firmaDe, firmaPorRut } from '@/lib/firmas';
+import { firmaDe, fuentesDeFirma } from '@/lib/firmas';
+import { imagenesDePermiso } from '@/lib/firmasEstampadas';
 import { jefaturaDe } from '@/lib/jefaturas';
 import { hayAlgo, menos, permisosDe, saldosDisponibles, TEXTO_ESTADO_PERMISO, type Permiso } from '@/lib/permisos';
 import { enlacePdf, versionesPdf } from '@/lib/pdf/versiones';
@@ -107,7 +108,8 @@ export default async function Permisos({ searchParams }: { searchParams: Promise
 
   const { codigo } = await searchParams;
   const abierto = codigo ? mios.find((p) => p.codigo === codigo.toUpperCase()) : null;
-  const firmaJefatura = abierto ? await firmaPorRut(abierto.jefaturaRut) : null;
+  // Las imágenes con que se firmó, igual que en el PDF, no las que cada uno tenga guardadas hoy.
+  const firmasAbierto = abierto ? await imagenesDePermiso(abierto, fuentesDeFirma) : {};
 
   return (
     <Marco usuario={u} enlaces={enlaces}>
@@ -127,7 +129,7 @@ export default async function Permisos({ searchParams }: { searchParams: Promise
                 </Link>
               </p>
               <DescargaPermiso p={abierto} />
-              <DocumentoPermiso p={abierto} firmas={{ solicitud: miFirma, jefatura: firmaJefatura }} />
+              <DocumentoPermiso p={abierto} firmas={firmasAbierto} />
             </>
           ) : (
             <>
